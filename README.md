@@ -27,13 +27,13 @@ Lunivra 通过本机 OpenRGB SDK 控制兼容设备的灯光。选一个场景�
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/light.png" alt="Lunivra 浅色界面：场景、设备分组和亮度控制" width="100%" /></td>
-    <td width="50%"><img src="docs/images/dark.png" alt="Lunivra 深色界面：同一套场景与控制" width="100%" /></td>
+    <td width="50%"><img src="docs/images/light.png?v=beta6" alt="Lunivra 浅色界面：场景、设备分组和亮度控制" width="100%" /></td>
+    <td width="50%"><img src="docs/images/dark.png?v=beta6" alt="Lunivra 深色界面：同一套场景与控制" width="100%" /></td>
   </tr>
   <tr><td align="center">浅色</td><td align="center">深色</td></tr>
 </table>
 
-<p align="center"><sub>当前界面与模拟设备状态的预览。机箱为示意，不读取真实风扇转速。</sub></p>
+<p align="center"><sub>Beta 6 已安装版本的实际界面，读取本机三台设备。机箱为示意，不读取真实风扇转速。</sub></p>
 
 > **1.0.0-beta.6** · Windows x64 便携版。需要独立运行的 OpenRGB SDK v6 和 WebView2 Runtime；本机配色已按目视效果收敛，其他设备仍需验证。
 
@@ -91,6 +91,14 @@ cargo build --locked --release --features tauri/custom-protocol --manifest-path 
 打开 **设置 → 开机恢复灯光**，按 Windows 提示完成管理员授权。保持默认的 **启动时灯光 → 恢复上次** 即可；希望每天使用固定配色时，再保存一份固定灯光。
 
 设置显示“系统后台已启用，无需打开界面”后就完成了。以后只在调灯时打开 Lunivra，无需再添加登录自启。首次交接需要 OpenRGB SDK 在线；Lunivra 会备份并关闭 OpenRGB 自身的开机、唤醒和休眠自动加载，避免两套规则相互覆盖。关闭功能时会还原这些开关，保留原场景文件和用户之后更改的场景选择。
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/settings-recovery-beta6.png" alt="Beta 6 设置：开机恢复灯光已启用，启动时恢复上次，随屏关灯开启" width="100%" /></td>
+    <td width="50%"><img src="docs/images/settings-menu-beta6.png" alt="Beta 6 深色设置：统一的外观下拉菜单，支持浅色、深色和跟随系统" width="100%" /></td>
+  </tr>
+  <tr><td align="center">系统后台 · 无需打开界面</td><td align="center">统一菜单 · 浅色、深色、跟随系统</td></tr>
+</table>
 
 ## 开机和关窗后，灯光会怎样？
 

@@ -27,13 +27,13 @@ Lunivra controls compatible lighting through a local OpenRGB SDK server. Choose 
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/light.png" alt="Lunivra light appearance with scenes, device groups and brightness" width="100%" /></td>
-    <td width="50%"><img src="docs/images/dark.png" alt="Lunivra dark appearance with the same controls" width="100%" /></td>
+    <td width="50%"><img src="docs/images/light.png?v=beta6" alt="Lunivra light appearance with scenes, device groups and brightness" width="100%" /></td>
+    <td width="50%"><img src="docs/images/dark.png?v=beta6" alt="Lunivra dark appearance with the same controls" width="100%" /></td>
   </tr>
   <tr><td align="center">Light</td><td align="center">Dark</td></tr>
 </table>
 
-<p align="center"><sub>Current UI with fixture device state. The case is illustrative and does not read physical fan RPM. The application UI is currently in Simplified Chinese.</sub></p>
+<p align="center"><sub>Actual installed Beta 6 UI with three locally connected devices. The case is illustrative and does not read physical fan RPM. The application UI is currently in Simplified Chinese.</sub></p>
 
 > **1.0.0-beta.6** · A portable Windows x64 Beta. OpenRGB SDK v6 and WebView2 Runtime are required separately. Local visual adjustment has been retained; other hardware remains unverified.
 
@@ -91,6 +91,14 @@ Use the scene picker on the main screen. With system recovery enabled, closing t
 Open **Settings → 开机恢复灯光** and accept the Windows administrator prompt. Leave **启动时灯光 → 恢复上次** selected to keep the last lighting choice. Capture a fixed setup only if you want the same lighting at each start.
 
 When Settings says **系统后台已启用，无需打开界面**, setup is complete. Open Lunivra only when adjusting lights; no UI login-startup entry is needed. The first handoff requires an online OpenRGB SDK. Lunivra backs up and disables OpenRGB's boot/resume/suspend automatic profile triggers to prevent conflicting restores. Disabling recovery restores those flags while retaining scene files and respecting later changes to profile selections.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/settings-recovery-beta6.png" alt="Beta 6 Settings: system recovery enabled, last-state startup lighting and display sync" width="100%" /></td>
+    <td width="50%"><img src="docs/images/settings-menu-beta6.png" alt="Beta 6 dark Settings with the shared Light, Dark and System appearance menu" width="100%" /></td>
+  </tr>
+  <tr><td align="center">System recovery · No UI login startup</td><td align="center">Shared menus · Light, dark and system</td></tr>
+</table>
 
 ## What happens at boot or when I close the app?
 
