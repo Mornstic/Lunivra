@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lunivra</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="editor.css" />
+</head>
+<body data-screen="main">
+  <div class="faceplate">
+    <header class="titlebar" id="titlebar" title="拖动窗口">
+      <button type="button" class="back-btn hidden" id="backBtn" aria-label="返回">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <svg class="emblem" id="emblem" viewBox="0 0 24 24" aria-hidden="true">
+        <defs><linearGradient id="brandGlow" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#eebd8a"/><stop offset="1" stop-color="#7cbbe9"/></linearGradient></defs>
+        <g transform="rotate(-28 12 12)" fill="none">
+          <ellipse cx="12" cy="12" rx="10" ry="6.6" stroke="currentColor" stroke-width="2.1"/>
+          <ellipse cx="12" cy="12" rx="6" ry="3.3" stroke="url(#brandGlow)" stroke-width="1.5"/>
+        </g>
+      </svg>
+      <h1 class="wordmark" id="screenTitle" tabindex="-1">Lunivra</h1>
+      <span class="hw-caption" id="hwCaption"></span>
+      <span class="conn-led" id="connLed" title="灯控服务状态"></span>
+      <span class="conn-label hidden" id="connLabel" role="status">未连接</span>
+      <button type="button" class="settings-btn" id="settingsBtn" aria-label="设置" title="设置" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 17h14"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>
+      </button>
+      <button type="button" class="close-btn" id="closeBtn" aria-label="关闭窗口">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 7.5l9 9M16.5 7.5l-9 9"/></svg>
+      </button>
+    </header>
+
+    <main class="screen" id="screenMain">
+      <section class="hero" id="lightWindow" data-sel="mb" aria-label="硬件灯光视窗">
+        <div class="hero-copy">
+          <div class="scope-chip" id="heroScope"><span class="scope-dot"></span><span id="scopeReadout">设备状态</span></div>
+          <h2 id="heroTitle">正在读取</h2>
+          <p class="hero-detail hidden" id="heroMode"></p>
+          <button type="button" class="retry-link hidden" id="retryConnectionBtn">重试连接</button>
+        </div>
+        <div class="scene-visual">
+        <svg class="scene" id="caseScene" viewBox="0 0 1448 1086" role="img" aria-label="机箱灯光示意图，展示风扇与内存的效果，非实时光学画面">
+          <defs>
+            <linearGradient id="rainbowH" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#38BDF8"/><stop offset="25%" stop-color="#818CF8"/>
+              <stop offset="50%" stop-color="#F472B6"/><stop offset="75%" stop-color="#FBBF24"/><stop offset="100%" stop-color="#34D399"/>
+            </linearGradient>
+            <linearGradient id="rainbowV" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#38BDF8"/><stop offset="34%" stop-color="#A78BFA"/>
+              <stop offset="68%" stop-color="#F472B6"/><stop offset="100%" stop-color="#FBBF24"/>
+            </linearGradient>
+          </defs>
+          <image href="assets/case-neutral.webp" x="0" y="0" width="1448" height="1086"/>
+          <g id="grp-board" class="scene-part"><rect id="mbLightBar" class="mb-span" x="288" y="680" width="420" height="6" rx="3"/></g>
+          <g id="fanRear" class="scene-part fan-unit" style="--scan-delay:-1.2s">
+            <ellipse class="fan-bloom" cx="302" cy="384" rx="82" ry="119"/>
+            <ellipse class="fan-ring" cx="302" cy="384" rx="70" ry="105"/><ellipse class="fan-core" cx="302" cy="384" rx="70" ry="105"/>
+            <ellipse class="fan-scan" cx="302" cy="384" rx="70" ry="105" pathLength="100"/>
+          </g>
+          <g id="fanCpu" class="scene-part">
+            <g class="fan-unit" style="--scan-delay:-0.8s">
+              <ellipse class="fan-bloom" cx="591" cy="451" rx="69" ry="124"/>
+              <ellipse class="fan-ring" cx="591" cy="451" rx="56" ry="108"/><ellipse class="fan-core" cx="591" cy="451" rx="56" ry="108"/>
+              <ellipse class="fan-scan" cx="591" cy="451" rx="56" ry="108" pathLength="100"/>
+            </g>
+            <g class="fan-unit" style="--scan-delay:-2.8s">
+              <ellipse class="fan-bloom" cx="847" cy="448" rx="69" ry="124"/>
+              <ellipse class="fan-ring" cx="847" cy="448" rx="56" ry="108"/><ellipse class="fan-core" cx="847" cy="448" rx="56" ry="108"/>
+              <ellipse class="fan-scan" cx="847" cy="448" rx="56" ry="108" pathLength="100"/>
+            </g>
+          </g>
+          <g id="grp-ram" class="scene-part">
+            <rect id="ramLed0" class="ram-span" x="917" y="265" width="10" height="360" rx="5"/>
+            <rect id="ramLed1" class="ram-span" x="957" y="265" width="10" height="360" rx="5"/>
+          </g>
+          <g id="grp-front" class="scene-part">
+            <g class="fan-unit" style="--scan-delay:-2.1s">
+              <ellipse class="fan-bloom" cx="1190" cy="303" rx="75" ry="132"/><ellipse class="fan-ring" cx="1190" cy="303" rx="62" ry="116"/><ellipse class="fan-core" cx="1190" cy="303" rx="62" ry="116"/><ellipse class="fan-scan" cx="1190" cy="303" rx="62" ry="116" pathLength="100"/>
+            </g>
+            <g class="fan-unit" style="--scan-delay:-3.7s">
+              <ellipse class="fan-bloom" cx="1190" cy="572" rx="75" ry="132"/><ellipse class="fan-ring" cx="1190" cy="572" rx="62" ry="116"/><ellipse class="fan-core" cx="1190" cy="572" rx="62" ry="116"/><ellipse class="fan-scan" cx="1190" cy="572" rx="62" ry="116" pathLength="100"/>
+            </g>
+            <g class="fan-unit" style="--scan-delay:-5s">
+              <ellipse class="fan-bloom" cx="1190" cy="833" rx="75" ry="132"/><ellipse class="fan-ring" cx="1190" cy="833" rx="62" ry="116"/><ellipse class="fan-core" cx="1190" cy="833" rx="62" ry="116"/><ellipse class="fan-scan" cx="1190" cy="833" rx="62" ry="116" pathLength="100"/>
+            </g>
+          </g>
+        </svg>
+        <div class="fan-spinners" id="fanSpinners" aria-hidden="true">
+          <span class="fan-spinner" style="left:20.856%;top:35.359%;width:9.669%;--stretch:1.5"><span class="fan-light"></span><span class="fan-rotor"></span></span>
+          <span class="fan-spinner" style="left:40.815%;top:41.528%;width:7.735%;--stretch:1.9286"><span class="fan-light"></span><span class="fan-rotor"></span></span>
+          <span class="fan-spinner" style="left:58.494%;top:41.252%;width:7.735%;--stretch:1.9286"><span class="fan-light"></span><span class="fan-rotor"></span></span>
+          <span class="fan-spinner" style="left:82.182%;top:27.901%;width:8.564%;--stretch:1.871"><span class="fan-light"></span><span class="fan-rotor"></span></span>
+          <span class="fan-spinner" style="left:82.182%;top:52.670%;width:8.564%;--stretch:1.871"><span class="fan-light"></span><span class="fan-rotor"></span></span>
+          <span class="fan-spinner" style="left:82.182%;top:76.704%;width:8.564%;--stretch:1.871"><span class="fan-light"></span><span class="fan-rotor"></span></span>
+        </div>
+        </div>
+
+        <button type="button" class="blink-btn" id="blinkBtn" aria-label="闪灯定位当前硬件" title="闪灯两下，定位当前选中的硬件">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2.5L4.5 13.5H11l-1 8 8.5-11H12l1-8z"/></svg>
+        </button>
+
+        <nav class="ram-seg hidden" id="ramSeg" aria-label="内存控制对象"></nav>
+
+        <nav class="hero-seg" id="targetSeg" role="tablist" aria-label="控制范围">
+          <button type="button" role="tab" data-target="global">整机</button>
+          <button type="button" role="tab" data-target="mb">主板与风扇</button>
+          <button type="button" role="tab" data-target="ram">内存</button>
+        </nav>
+      </section>
+
+      <section class="scene-section">
+        <div class="section-line">
+          <span class="section-label">场景</span>
+          <span class="scene-scope">整机</span>
+          <button type="button" class="scene-library-link" id="allScenesBtn" aria-haspopup="dialog">全部</button>
+          <span class="saved-time num" id="savedTimeTag"></span>
+          <button type="button" class="icon-key" id="addSceneBtn" aria-label="将当前灯光存为场景" title="将当前灯光存为场景">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+          <button type="button" class="icon-key" id="scenePrevBtn" aria-label="查看前面的场景" title="查看前面的场景" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+          </button>
+          <button type="button" class="icon-key" id="sceneNextBtn" aria-label="查看更多场景" title="查看更多场景">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+          </button>
+          <button type="button" class="icon-key" id="saveDefaultBtn" aria-label="设为开机默认" title="将当前灯光设为开机默认">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4z"/></svg>
+          </button>
+        </div>
+        <div class="scene-row" id="presetGrid"></div>
+      </section>
+
+      <section class="master">
+        <div class="master-head">
+          <div class="master-labels">
+            <span class="section-label">亮度</span>
+            <span class="master-detail" id="masterDetail"></span>
+          </div>
+          <span class="master-num num" id="statusBri">100<span class="unit">%</span></span>
+        </div>
+        <input type="range" class="master-range" id="masterSlider" min="0" max="100" value="100" aria-label="亮度" aria-describedby="masterDetail" />
+      </section>
+
+      <nav class="rows">
+        <button type="button" class="row" id="openModes">
+          <span class="row-label">灯效设置</span>
+          <span class="row-value" id="rowModeName">—</span>
+          <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+        <button type="button" class="row" id="openColor">
+          <span class="row-label">调色板</span>
+          <span class="row-value" id="rowColorText">—</span>
+          <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+      </nav>
+    </main>
+
+    <main class="screen hidden" id="screenModes">
+      <div class="sub-head">
+        <span class="sub-title" id="modesTargetLabel">主板与风扇</span>
+        <span class="sr-only" id="modesCurrent">选择灯光模式</span>
+      </div>
+      <div class="zone-chips" id="zoneChips"></div>
+      <section class="mode-showcase" id="modeShowcase" aria-label="当前灯效抽象预览">
+        <div class="light-object" aria-hidden="true"><span class="light-orbit"></span><span class="light-orbit inner"></span></div>
+        <h2 id="modeShowcaseTitle">纯色常亮</h2>
+        <div class="mode-palette" id="modePalette" aria-label="设备目标配色"></div>
+      </section>
+      <div class="mode-list" id="modeList" role="listbox" aria-label="灯效模式"></div>
+      <section class="mode-context hidden" id="modeContext" aria-label="当前设备灯效">
+        <div class="mode-context-title">当前灯光</div>
+        <div class="mode-context-list" id="modeContextList"></div>
+      </section>
+      <div class="mode-dyn" id="dynamicsSection">
+        <div class="dyn-row hidden" id="spdRow">
+          <span class="dyn-label">速度</span>
+          <input type="range" class="mini-range" id="spdSlider" min="0" max="100" value="50" aria-label="速度" />
+          <span class="dyn-value num" id="spdVal">50<span class="unit">%</span></span>
+        </div>
+        <div class="dyn-row hidden" id="dirRow">
+          <span class="dyn-label">方向</span>
+          <div class="dir-seg">
+            <button type="button" class="dir-key" data-dir="0" aria-label="向左流动">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+            </button>
+            <button type="button" class="dir-key" data-dir="1" aria-label="向右流动">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </button>
+          </div>
+          <span class="dir-status" id="dirStatus"></span>
+        </div>
+        <div class="dyn-row hidden" id="briRow">
+          <span class="dyn-label">亮度</span>
+          <input type="range" class="mini-range" id="briSlider" min="0" max="100" value="100" aria-label="亮度" />
+          <span class="dyn-value num" id="briVal">100<span class="unit">%</span></span>
+        </div>
+      </div>
+      <details class="advanced-settings" id="advancedSettings">
+        <summary>高级设置</summary>
+        <div class="advanced-actions">
+          <button type="button" class="advanced-key" id="manageZonesBtn">整理接口</button>
+          <button type="button" class="advanced-key" id="restartSvcLink">重启灯控服务</button>
+          <button type="button" class="advanced-key" id="logLink">查看运行日志</button>
+        </div>
+      </details>
+      <div class="zone-mgr hidden" id="zoneManager">
+        <div class="zone-mgr-head">
+          <span class="sub-title">主板与风扇</span>
+        </div>
+        <p class="hint-text">点名称重命名，闪灯找到对应接口。</p>
+        <div class="zone-mgr-list" id="zoneMgrList"></div>
+      </div>
+    </main>
+
+    <main class="screen hidden" id="screenColor">
+      <p class="color-context hidden" id="colorMixedNote">当前为多种配色，调整后统一</p>
+      <div class="color-well" id="colorBlock">
+        <div class="sv-wrap">
+          <canvas id="svCanvas" width="480" height="336" tabindex="0" aria-label="饱和度与明度取色板，使用方向键调整"></canvas>
+          <div class="sv-cursor" id="svCursor"></div>
+        </div>
+        <div class="hue-wrap">
+          <canvas id="hueCanvas" width="240" height="12" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="360" aria-valuenow="200" aria-label="色相，使用左右方向键调整"></canvas>
+          <div class="hue-thumb" id="hueThumb"></div>
+        </div>
+        <div class="color-meta">
+          <label class="hex-field">
+            <span class="dot" id="colorPreviewDot"></span>
+            <input type="text" id="hexInput" maxlength="7" value="#5EC8FF" spellcheck="false" aria-label="十六进制颜色" />
+          </label>
+          <span class="rgb-readout num" id="rgbReadout">R94 G200 B255</span>
+        </div>
+        <div class="swatches" id="swatchGrid"></div>
+      </div>
+      <div class="auto-color-state hidden" id="autoColorNote">
+        <svg class="auto-color-visual" viewBox="0 0 280 112" aria-hidden="true">
+          <defs>
+            <linearGradient id="autoSpectrum" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#38BDF8"/>
+              <stop offset="28%" stop-color="#A78BFA"/>
+              <stop offset="58%" stop-color="#F472B6"/>
+              <stop offset="82%" stop-color="#FBBF24"/>
+              <stop offset="100%" stop-color="#34D399"/>
+            </linearGradient>
+            <filter id="autoSpectrumGlow" x="-30%" y="-100%" width="160%" height="300%">
+              <feGaussianBlur stdDeviation="7"/>
+            </filter>
+          </defs>
+          <path d="M18 76C48 76 53 34 88 42C123 50 130 88 165 72C200 56 206 26 262 34" fill="none" stroke="url(#autoSpectrum)" stroke-width="12" stroke-linecap="round" opacity="0.22" filter="url(#autoSpectrumGlow)"/>
+          <path d="M18 76C48 76 53 34 88 42C123 50 130 88 165 72C200 56 206 26 262 34" fill="none" stroke="url(#autoSpectrum)" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M18 88C52 88 58 50 92 56C126 62 134 98 168 84C202 70 210 42 262 48" fill="none" stroke="url(#autoSpectrum)" stroke-width="0.8" stroke-linecap="round" opacity="0.28"/>
+          <circle cx="88" cy="42" r="4.2" fill="#0b0d11" stroke="url(#autoSpectrum)" stroke-width="2"/>
+          <circle cx="165" cy="72" r="4.2" fill="#0b0d11" stroke="url(#autoSpectrum)" stroke-width="2"/>
+          <circle cx="262" cy="34" r="4.2" fill="#0b0d11" stroke="url(#autoSpectrum)" stroke-width="2"/>
+        </svg>
+        <div class="auto-color-copy">
+          <h2 id="autoColorTitle">当前灯效不支持直接调色</h2>
+          <p id="autoColorText">切换到纯色常亮后，可在这里精确调色。</p>
+          <button type="button" class="secondary-key" id="toStaticBtn">切换为纯色常亮</button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="dock">
+      <div class="sync-block">
+        <button type="button" class="rocker" id="autoSyncSwitch" role="switch" aria-checked="true" aria-label="随屏自动关灯">
+          <span class="rocker-knob"></span>
+        </button>
+        <div class="sync-text">
+          <span class="sync-title" id="syncTitle">随屏关灯</span>
+          <span class="sync-sub" id="syncSub">熄屏后自动关灯</span>
+        </div>
+      </div>
+      <div class="dock-actions">
+        <button type="button" class="undo-btn hidden" id="undoBtn" title="撤销上一步">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8v5h5"/><path d="M20 17a8 8 0 0 0-8-8 8 8 0 0 0-5.6 2.3L4 13"/></svg>
+        </button>
+        <button type="button" class="power-key" id="quickOffBtn">关灯</button>
+      </div>
+    </footer>
+  </div>
+
+  <div class="modal-backdrop hidden" id="appearanceModal" role="dialog" aria-modal="true" aria-labelledby="appearanceTitle">
+    <div class="modal-box appearance-box">
+      <div class="appearance-header">
+        <h3 id="appearanceTitle">设置</h3>
+        <button type="button" class="appearance-close" id="closeAppearanceBtn" aria-label="关闭设置">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>
+        </button>
+      </div>
+      <div class="appearance-row">
+        <label for="appearanceSelect">外观</label>
+        <div class="appearance-select-wrap">
+          <select id="appearanceSelect" aria-label="界面外观">
+            <option value="light">浅色</option>
+            <option value="dark">深色</option>
+            <option value="system">跟随系统</option>
+          </select>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg>
+        </div>
+      </div>
+      <div class="appearance-motion">
+        <div><span class="appearance-motion-title">随屏关灯</span><span class="appearance-motion-detail">熄屏时关闭，亮屏时恢复</span></div>
+        <button type="button" class="rocker" id="autoSyncSettingsSwitch" role="switch" aria-checked="true" aria-label="随屏自动关灯"><span class="rocker-knob"></span></button>
+      </div>
+      <div class="appearance-motion">
+        <div><span class="appearance-motion-title">动态机箱预览</span><span class="appearance-motion-detail">预览风扇转动与灯效</span></div>
+        <button type="button" class="rocker" id="motionSwitch" role="switch" aria-checked="true" aria-label="动态机箱预览" aria-describedby="motionHelp" title="预览动画不读取风扇实际转速"><span class="rocker-knob"></span></button>
+        <span class="sr-only" id="motionHelp">预览动画不读取风扇实际转速。</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="sceneLibraryModal" role="dialog" aria-modal="true" aria-labelledby="sceneLibraryTitle">
+    <div class="modal-box scene-library-box">
+      <div class="appearance-header">
+        <h3 id="sceneLibraryTitle">场景</h3>
+        <button type="button" class="appearance-close" id="sceneInfoBtn" aria-label="关于场景配色" title="关于场景配色" aria-expanded="false" aria-controls="sceneLibraryHint"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 11v6M12 7h.01"/></svg></button>
+        <button type="button" class="appearance-close" id="closeSceneLibraryBtn" aria-label="关闭场景列表"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
+      </div>
+      <p class="scene-library-hint hidden" id="sceneLibraryHint">图片表达氛围。色点从左到右显示主板与内存的目标配色；实物光色可能因设备而异。</p>
+      <div class="scene-library-grid" id="sceneLibraryGrid"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="presetModal" role="dialog" aria-modal="true" aria-labelledby="presetModalTitle">
+    <div class="modal-box">
+      <h3 id="presetModalTitle">存为场景</h3>
+      <label class="manage-label" for="presetNameInput">场景名称</label>
+      <input type="text" id="presetNameInput" maxlength="20" placeholder="例如：深夜微光" spellcheck="false" />
+      <div class="modal-actions">
+        <button type="button" class="modal-cancel" id="cancelPresetBtn">取消</button>
+        <button type="button" class="modal-save" id="confirmPresetBtn" disabled>保存</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="managePresetModal" role="dialog" aria-modal="true" aria-labelledby="managePresetTitle">
+    <div class="modal-box manage-box">
+      <h3 id="managePresetTitle">管理场景</h3>
+      <label class="manage-label" for="managePresetName">场景名称</label>
+      <input type="text" id="managePresetName" maxlength="20" spellcheck="false" />
+      <button type="button" class="manage-action" id="replacePresetBtn">用当前灯光更新场景</button>
+      <button type="button" class="manage-action danger-action" id="deletePresetBtn">删除场景</button>
+      <div class="manage-confirm hidden" id="manageConfirm">
+        <p id="manageConfirmText"></p>
+        <div class="modal-actions">
+          <button type="button" class="modal-cancel" id="cancelManageConfirmBtn">取消</button>
+          <button type="button" class="modal-save" id="confirmManageBtn">确认</button>
+        </div>
+      </div>
+      <div class="modal-actions"><button type="button" class="modal-cancel" id="closeManagePresetBtn">取消</button><button type="button" class="modal-save" id="renamePresetBtn" disabled>保存</button></div>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+  <script src="glass-optics.js"></script>
+</body>
+</html>

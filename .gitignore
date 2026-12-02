@@ -1,0 +1,17 @@
+src-tauri/target/
+node_modules/
+*.log
+Thumbs.db
+.DS_Store
+dist/__preview.html
+dist/__mock.js
+tmp/
+
+# Local research captures may contain third-party material; keep them local.
+/notes/references/
+
+# Local design iterations; public documentation images live in docs/images/.
+/design/screenshots/
+/.venv/
+/__pycache__/
+*.pyc

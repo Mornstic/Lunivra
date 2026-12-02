@@ -1,0 +1,26 @@
+# Changelog
+
+## 1.0.0-beta.1
+
+- Separate target sRGB colours from device output in one Rust colour layer, shared by scenes and manual controls. Use cached high-precision transfer tables and recompute software brightness from recorded targets. Preserve raw snapshot restore semantics and support device-specific profiles; local visual adjustment is retained, while cross-device optical accuracy is unverified.
+
+- Bound the navigation refraction pass over animated content and fix transition-listener accumulation during rapid page navigation.
+- Pause unfocused previews, dispatch SDK work away from the window thread, and reuse the native WebView2 environment while releasing closed controllers and browser processes.
+- Refine interface management with content-first names, explicit inline rename, consistent locate/visibility icons, and recoverable pending/error states.
+- Introduce the working Lunivra identity, with an aperture wordmark symbol and contrasting tray icons.
+- Replace the compact effect list with visual choices and a device-colour light study; keep full hardware controls for individual devices.
+- Add local SVG glass refraction adapted from liquid-glass-react, with static accessibility fallbacks and no continuous rendering loop.
+- Use scene names as the main lighting title and small target-colour swatches in the scene picker.
+- Unify all device effect choices, use role-specific preview colours, and keep brightness ranges readable and draggable.
+- Refine contextual panel refraction, theme previews and light command controls; bundle a small OFL Chinese variable font subset.
+- Preserve interface-chip scroll/focus and guard pending mode switches against duplicate actions.
+- Correct whole-case colour-editor scope, preserve hue through grey RGB readback, and avoid redundant colour-gradient redraws.
+- Unify interface management and scene editing forms, with valid-name saves and dedicated destructive confirmation states.
+
+- Curated one-click scenes, grouped device controls and flash identification.
+- Windows display-state synchronization with saved lighting restoration.
+- Light, dark and system appearance, with optional animated fan preview.
+- Initial open-source documentation and Windows build workflow.
+- Scene application feedback and conservative selection restoration based on observable device state.
+- Refined light and dark control materials, with reduced-motion and reduced-transparency fallbacks.
+- Use Tauri's production protocol for release builds and check embedded frontend assets in CI.

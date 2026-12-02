@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-labelledby="title desc">
+  <title id="title">Lunivra</title>
+  <desc id="desc">Light, at ease. A Windows lighting companion.</desc>
+  <defs>
+    <linearGradient id="base" x2="1" y2="1"><stop stop-color="#282f39"/><stop offset="1" stop-color="#171b22"/></linearGradient>
+    <radialGradient id="warm"><stop stop-color="#efbc8c" stop-opacity=".17"/><stop offset="1" stop-color="#efbc8c" stop-opacity="0"/></radialGradient>
+    <radialGradient id="cool"><stop stop-color="#93c8dd" stop-opacity=".16"/><stop offset="1" stop-color="#93c8dd" stop-opacity="0"/></radialGradient>
+    <linearGradient id="light" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f3cdab"/><stop offset=".46" stop-color="#d6e7eb"/><stop offset="1" stop-color="#85b4cb"/></linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff" stop-opacity=".65"/><stop offset=".5" stop-color="#e0eaf0" stop-opacity=".1"/><stop offset="1" stop-color="#fff" stop-opacity=".3"/></linearGradient>
+    <clipPath id="panel"><rect width="1200" height="300" rx="28"/></clipPath>
+  </defs>
+  <g clip-path="url(#panel)">
+  <rect width="1200" height="300" rx="28" fill="url(#base)"/>
+  <ellipse cx="1020" cy="340" rx="460" ry="350" fill="url(#warm)"/>
+  <ellipse cx="1140" cy="-60" rx="410" ry="340" fill="url(#cool)"/>
+  <rect x=".5" y=".5" width="1199" height="299" rx="27.5" fill="none" stroke="#f1f5fa" stroke-opacity=".11"/>
+  <text x="68" y="71" fill="#b5c1cd" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="13" letter-spacing="3">LIGHT, AT EASE.</text>
+  <text x="62" y="187" fill="#f2f5f8" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="100" font-weight="500" letter-spacing="-5">Lunivra</text>
+  <text x="68" y="247" fill="#b5c1cd" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="15" letter-spacing=".5">A Windows lighting companion</text>
+  <g transform="translate(958 151) rotate(-28)" fill="none">
+    <ellipse rx="121" ry="73" stroke="url(#light)" stroke-width="6"/>
+    <ellipse rx="121" ry="73" stroke="url(#edge)" stroke-width="1.5" transform="translate(-1 -2)"/>
+    <ellipse rx="75" ry="36" stroke="url(#light)" stroke-width="3" opacity=".65"/>
+  </g>
+  </g>
+</svg>

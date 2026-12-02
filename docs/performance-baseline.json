@@ -1,0 +1,410 @@
+{
+  "scope": "Single Windows host, installed production-protocol release, native accelerated WebView2. Private commit memory is not physical resident memory.",
+  "tested_executable_sha256": "75c300d8c721cb0981c5d42347427989435535bebceb5fae5daac8a8cd7cfb5e",
+  "environment": {
+    "os_build": 26300,
+    "logical_processors": 24,
+    "gpu": "NVIDIA GeForce RTX 2080 Ti",
+    "runtime": "Edg/158.0.4370.45",
+    "css_window": [
+      492,
+      744
+    ],
+    "device_pixel_ratio": 2
+  },
+  "phases": [
+    {
+      "phase": "tray_baseline",
+      "samples": 13,
+      "seconds": 19.1411361,
+      "cpuAverage": 0,
+      "cpuP95": 0,
+      "cpuMax": 0,
+      "gpuBusiestEngineAverage": 0,
+      "gpuBusiestEngineP95": 0,
+      "privateMiBAverage": 2.4501201923076925,
+      "privateMiBFirst": 2.4375,
+      "privateMiBLast": 2.453125,
+      "workingMiBAverage": 13.89453125,
+      "childrenMin": 0,
+      "childrenMax": 0,
+      "handlesFirst": 173,
+      "handlesLast": 173
+    },
+    {
+      "phase": "main_static",
+      "samples": 8,
+      "seconds": 10.018665400000003,
+      "cpuAverage": 0.12457598343951624,
+      "cpuP95": 0.8220053295556311,
+      "cpuMax": 0.8220053295556311,
+      "gpuBusiestEngineAverage": 0.3734946005825706,
+      "gpuBusiestEngineP95": 2.987956804660565,
+      "privateMiBAverage": 364.28369140625,
+      "privateMiBFirst": 364.07421875,
+      "privateMiBLast": 369.4609375,
+      "workingMiBAverage": 416.48046875,
+      "childrenMin": 6,
+      "childrenMax": 6,
+      "handlesFirst": 3592,
+      "handlesLast": 3602
+    },
+    {
+      "phase": "main_motion",
+      "samples": 7,
+      "seconds": 9.0128493,
+      "cpuAverage": 1.26859019845289,
+      "cpuP95": 1.4872162442657688,
+      "cpuMax": 1.4872162442657688,
+      "gpuBusiestEngineAverage": 3.188788211061722,
+      "gpuBusiestEngineP95": 3.26650603967679,
+      "privateMiBAverage": 266.47042410714283,
+      "privateMiBFirst": 322.30078125,
+      "privateMiBLast": 252.64453125,
+      "workingMiBAverage": 412.0552455357143,
+      "childrenMin": 6,
+      "childrenMax": 6,
+      "handlesFirst": 3596,
+      "handlesLast": 3609
+    },
+    {
+      "phase": "settings_glass",
+      "samples": 8,
+      "seconds": 9.880347,
+      "cpuAverage": 0.029663659068060247,
+      "cpuP95": 0.12054180846626332,
+      "cpuMax": 0.12054180846626332,
+      "gpuBusiestEngineAverage": 0.011223756815881412,
+      "gpuBusiestEngineP95": 0.0897900545270513,
+      "privateMiBAverage": 307.3349609375,
+      "privateMiBFirst": 305.8046875,
+      "privateMiBLast": 318.140625,
+      "workingMiBAverage": 423.04296875,
+      "childrenMin": 6,
+      "childrenMax": 6,
+      "handlesFirst": 3667,
+      "handlesLast": 3673
+    },
+    {
+      "phase": "library_glass",
+      "samples": 9,
+      "seconds": 10.535800899999998,
+      "cpuAverage": 0.04190358079654527,
+      "cpuP95": 0.37713222716890743,
+      "cpuMax": 0.37713222716890743,
+      "gpuBusiestEngineAverage": 0.023956628113269113,
+      "gpuBusiestEngineP95": 0.21560965301942203,
+      "privateMiBAverage": 400.0533854166667,
+      "privateMiBFirst": 398.72265625,
+      "privateMiBLast": 418.88671875,
+      "workingMiBAverage": 434.7408854166667,
+      "childrenMin": 6,
+      "childrenMax": 6,
+      "handlesFirst": 3655,
+      "handlesLast": 3656
+    },
+    {
+      "phase": "effects_idle",
+      "samples": 9,
+      "seconds": 10.361604999999997,
+      "cpuAverage": 0.00678250153116544,
+      "cpuP95": 0.061042513780488965,
+      "cpuMax": 0.061042513780488965,
+      "gpuBusiestEngineAverage": 0.007563171974305237,
+      "gpuBusiestEngineP95": 0.06806854776874713,
+      "privateMiBAverage": 392.6623263888889,
+      "privateMiBFirst": 396.65625,
+      "privateMiBLast": 410.09375,
+      "workingMiBAverage": 429.8372395833333,
+      "childrenMin": 6,
+      "childrenMax": 6,
+      "handlesFirst": 3650,
+      "handlesLast": 3656
+    },
+    {
+      "phase": "interfaces_idle",
+      "samples": 9,
+      "seconds": 10.292733499999997,
+      "cpuAverage": 0.03525867492826804,
+      "cpuP95": 0.25494860546131504,
+      "cpuMax": 0.25494860546131504,
+      "gpuBusiestEngineAverage": 0.02309822652401514,
+      "gpuBusiestEngineP95": 0.20788403871613625,
+      "privateMiBAverage": 400.9388020833333,
+      "privateMiBFirst": 406.015625,
+      "privateMiBLast": 368.984375,
+      "workingMiBAverage": 428.91840277777777,
+      "childrenMin": 6,
+      "childrenMax": 6,
+      "handlesFirst": 3650,
+      "handlesLast": 3653
+    },
+    {
+      "phase": "color_idle",
+      "samples": 9,
+      "seconds": 10.371505499999998,
+      "cpuAverage": 0.09032579641636533,
+      "cpuP95": 0.8129321677472879,
+      "cpuMax": 0.8129321677472879,
+      "gpuBusiestEngineAverage": 0.15922612930189856,
+      "gpuBusiestEngineP95": 1.433035163717087,
+      "privateMiBAverage": 310.59375,
+      "privateMiBFirst": 302.26171875,
+      "privateMiBLast": 384.56640625,
+      "workingMiBAverage": 434.2170138888889,
+      "childrenMin": 6,
+      "childrenMax": 6,
+      "handlesFirst": 3647,
+      "handlesLast": 3666
+    },
+    {
+      "phase": "post_churn_idle",
+      "samples": 16,
+      "seconds": 19.36688430000001,
+      "cpuAverage": 0.043475592632566507,
+      "cpuP95": 0.6956094821210641,
+      "cpuMax": 0.6956094821210641,
+      "gpuBusiestEngineAverage": 0.13449338070052388,
+      "gpuBusiestEngineP95": 2.151894091208382,
+      "privateMiBAverage": 385.648681640625,
+      "privateMiBFirst": 384.96875,
+      "privateMiBLast": 415.90625,
+      "workingMiBAverage": 461.43310546875,
+      "childrenMin": 6,
+      "childrenMax": 6,
+      "handlesFirst": 3666,
+      "handlesLast": 3668
+    },
+    {
+      "phase": "light_static",
+      "samples": 16,
+      "seconds": 19.199639899999994,
+      "cpuAverage": 0.010989907989418386,
+      "cpuP95": 0.11754719559399074,
+      "cpuMax": 0.11754719559399074,
+      "gpuBusiestEngineAverage": 0,
+      "gpuBusiestEngineP95": 0,
+      "privateMiBAverage": 385.833984375,
+      "privateMiBFirst": 388.171875,
+      "privateMiBLast": 384.44140625,
+      "workingMiBAverage": 462.2529296875,
+      "childrenMin": 6,
+      "childrenMax": 6,
+      "handlesFirst": 3659,
+      "handlesLast": 3638
+    },
+    {
+      "phase": "soak_10min",
+      "samples": 528,
+      "seconds": 599.9283022,
+      "cpuAverage": 0.7479346980836075,
+      "cpuP95": 1.383378982626341,
+      "cpuMax": 2.5314168088289684,
+      "gpuBusiestEngineAverage": 2.695197325912987,
+      "gpuBusiestEngineP95": 3.3639806757604265,
+      "privateMiBAverage": 276.437529592803,
+      "privateMiBFirst": 355.07421875,
+      "privateMiBLast": 292.66015625,
+      "workingMiBAverage": 441.2584487452651,
+      "childrenMin": 6,
+      "childrenMax": 6,
+      "handlesFirst": 3718,
+      "handlesLast": 3733
+    },
+    {
+      "phase": "post_soak_static",
+      "samples": 16,
+      "seconds": 19.093430099999978,
+      "cpuAverage": 0,
+      "cpuP95": 0,
+      "cpuMax": 0,
+      "gpuBusiestEngineAverage": 0,
+      "gpuBusiestEngineP95": 0,
+      "privateMiBAverage": 287.95068359375,
+      "privateMiBFirst": 288.46875,
+      "privateMiBLast": 287.91796875,
+      "workingMiBAverage": 459.50927734375,
+      "childrenMin": 6,
+      "childrenMax": 6,
+      "handlesFirst": 3727,
+      "handlesLast": 3729
+    },
+    {
+      "phase": "final_window_close",
+      "samples": 20,
+      "seconds": 23.56946329999994,
+      "cpuAverage": 0,
+      "cpuP95": 0,
+      "cpuMax": 0,
+      "gpuBusiestEngineAverage": 0,
+      "gpuBusiestEngineP95": 0,
+      "privateMiBAverage": 12.1171875,
+      "privateMiBFirst": 12.1171875,
+      "privateMiBLast": 12.1171875,
+      "workingMiBAverage": 40.9921875,
+      "childrenMin": 0,
+      "childrenMax": 0,
+      "handlesFirst": 456,
+      "handlesLast": 456
+    }
+  ],
+  "window_cycles": [
+    {
+      "cycle": 1,
+      "openReadyMs": 449,
+      "closedWaitMs": 4012
+    },
+    {
+      "cycle": 2,
+      "openReadyMs": 337,
+      "closedWaitMs": 4004
+    },
+    {
+      "cycle": 3,
+      "openReadyMs": 447,
+      "closedWaitMs": 4016
+    },
+    {
+      "cycle": 4,
+      "openReadyMs": 416,
+      "closedWaitMs": 4005
+    },
+    {
+      "cycle": 5,
+      "openReadyMs": 448,
+      "closedWaitMs": 4002
+    },
+    {
+      "cycle": 6,
+      "openReadyMs": 418,
+      "closedWaitMs": 4015
+    },
+    {
+      "cycle": 7,
+      "openReadyMs": 352,
+      "closedWaitMs": 4014
+    },
+    {
+      "cycle": 8,
+      "openReadyMs": 445,
+      "closedWaitMs": 4008
+    },
+    {
+      "cycle": 9,
+      "openReadyMs": 445,
+      "closedWaitMs": 4015
+    },
+    {
+      "cycle": 10,
+      "openReadyMs": 445,
+      "closedWaitMs": 4005
+    },
+    {
+      "cycle": 11,
+      "openReadyMs": 361,
+      "closedWaitMs": 4015
+    },
+    {
+      "cycle": 12,
+      "openReadyMs": 446,
+      "closedWaitMs": 4004
+    },
+    {
+      "cycle": 13,
+      "openReadyMs": 444,
+      "closedWaitMs": 4015
+    },
+    {
+      "cycle": 14,
+      "openReadyMs": 446,
+      "closedWaitMs": 4012
+    },
+    {
+      "cycle": 15,
+      "openReadyMs": 436,
+      "closedWaitMs": 4003
+    }
+  ],
+  "frame_callback_probe": {
+    "frames": 721,
+    "elapsedMs": 5006.700000000001,
+    "p50Ms": 6.900000000001455,
+    "p95Ms": 7,
+    "over33ms": 0,
+    "maxMs": 7.100000000002183
+  },
+  "minute_heap_snapshots": [
+    {
+      "seconds": 60,
+      "heapMiB": 1.1428871154785156,
+      "nodes": 1039,
+      "listeners": 129,
+      "documents": 3
+    },
+    {
+      "seconds": 120,
+      "heapMiB": 1.1428871154785156,
+      "nodes": 1039,
+      "listeners": 129,
+      "documents": 3
+    },
+    {
+      "seconds": 180,
+      "heapMiB": 1.1428871154785156,
+      "nodes": 1039,
+      "listeners": 129,
+      "documents": 3
+    },
+    {
+      "seconds": 240,
+      "heapMiB": 1.1428871154785156,
+      "nodes": 1039,
+      "listeners": 129,
+      "documents": 3
+    },
+    {
+      "seconds": 300,
+      "heapMiB": 1.1428871154785156,
+      "nodes": 1039,
+      "listeners": 129,
+      "documents": 3
+    },
+    {
+      "seconds": 360,
+      "heapMiB": 1.1428871154785156,
+      "nodes": 1039,
+      "listeners": 129,
+      "documents": 3
+    },
+    {
+      "seconds": 420,
+      "heapMiB": 1.1441230773925781,
+      "nodes": 1039,
+      "listeners": 129,
+      "documents": 3
+    },
+    {
+      "seconds": 480,
+      "heapMiB": 1.2004203796386719,
+      "nodes": 1214,
+      "listeners": 140,
+      "documents": 3
+    },
+    {
+      "seconds": 540,
+      "heapMiB": 1.2004203796386719,
+      "nodes": 1214,
+      "listeners": 140,
+      "documents": 3
+    },
+    {
+      "seconds": 600,
+      "heapMiB": 1.1086349487304688,
+      "nodes": 1039,
+      "listeners": 129,
+      "documents": 3
+    }
+  ],
+  "protocol_errors": [],
+  "runtime_exceptions": []
+}

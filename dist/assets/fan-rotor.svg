@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-80 -80 160 160">
+  <defs><radialGradient id="blade"><stop stop-color="#b5c4cc" stop-opacity=".30"/><stop offset="1" stop-color="#d4e0e6" stop-opacity=".13"/></radialGradient>
+  <path id="bladeShape" d="M-4-14C-24-25-33-55-18-72C-4-66 10-44 13-19C9-15 3-13-4-14Z"/></defs>
+  <circle r="75" fill="#10151a" fill-opacity=".18"/>
+  <g fill="url(#blade)" stroke="#d1dce3" stroke-opacity=".13" stroke-width="1">
+    <use href="#bladeShape"/><use href="#bladeShape" transform="rotate(60)"/><use href="#bladeShape" transform="rotate(120)"/><use href="#bladeShape" transform="rotate(180)"/><use href="#bladeShape" transform="rotate(240)"/><use href="#bladeShape" transform="rotate(300)"/>
+  </g>
+  <circle r="17" fill="#242d34" fill-opacity=".95" stroke="#d9e3e9" stroke-opacity=".25" stroke-width="1.5"/>
+  <circle cx="-4" cy="-5" r="4" fill="#cddae1" fill-opacity=".1"/>
+</svg>

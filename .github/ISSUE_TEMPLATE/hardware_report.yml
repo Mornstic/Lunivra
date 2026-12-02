@@ -1,0 +1,26 @@
+name: Hardware compatibility
+description: Report supported or partially working hardware
+body:
+  - type: markdown
+    attributes:
+      value: Share device models and behaviour. Remove serial numbers, private paths and unredacted logs. Do not change hardware settings just to complete this form.
+  - type: input
+    id: versions
+    attributes:
+      label: Windows, OpenRGB and Lunivra versions
+    validations:
+      required: true
+  - type: textarea
+    id: devices
+    attributes:
+      label: Device and controller models
+      description: Distinguish a motherboard lighting controller from the fans connected to it.
+    validations:
+      required: true
+  - type: textarea
+    id: observations
+    attributes:
+      label: What works, and what does not?
+      description: Scenes, brightness, colour, identify flash, and display sync. Separate observed results from untested features.
+    validations:
+      required: true
