@@ -10,11 +10,11 @@
   <a href="#get-started"><img src="docs/images/badges/sdk.svg" alt="OpenRGB SDK v6" /></a>
   <a href="LICENSE"><img src="docs/images/badges/license.svg" alt="MIT license" /></a>
   <a href="https://github.com/Mornstic/Lunivra/actions/workflows/windows.yml"><img src="https://github.com/Mornstic/Lunivra/actions/workflows/windows.yml/badge.svg?branch=main" alt="Windows build" /></a>
-  <a href="https://github.com/Mornstic/Lunivra/releases/tag/v1.0.0-beta.5"><img src="docs/images/badges/status.svg" alt="Beta release" /></a>
+  <a href="https://github.com/Mornstic/Lunivra/releases/tag/v1.0.0-beta.6"><img src="docs/images/badges/status.svg" alt="Beta release" /></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Mornstic/Lunivra/releases/tag/v1.0.0-beta.5">Download Windows Beta</a> ·
+  <a href="https://github.com/Mornstic/Lunivra/releases/tag/v1.0.0-beta.6">Download Windows Beta</a> ·
   <a href="#get-started">Get started</a> ·
   <a href="docs/SCENES.md">Scenes</a> ·
   <a href="docs/PERFORMANCE.md">Performance</a> ·
@@ -34,7 +34,7 @@ Lunivra controls compatible lighting through a local OpenRGB SDK server. Choose 
 
 <p align="center"><sub>Current UI with fixture device state. The case is illustrative and does not read physical fan RPM. The application UI is currently in Simplified Chinese.</sub></p>
 
-> **1.0.0-beta.5** · A portable Windows x64 Beta. OpenRGB SDK v6 and WebView2 Runtime are required separately. Local visual adjustment has been retained; other hardware remains unverified.
+> **1.0.0-beta.6** · A portable Windows x64 Beta. OpenRGB SDK v6 and WebView2 Runtime are required separately. Local visual adjustment has been retained; other hardware remains unverified.
 
 ## Everyday lighting, fewer steps
 
@@ -42,7 +42,7 @@ Lunivra controls compatible lighting through a local OpenRGB SDK server. Choose 
 - **Grouped controls.** Link the whole case or adjust motherboard/fans and memory separately, using the modes and parameters your devices expose.
 - **Find the right interface.** Flash to identify it, rename it, or hide unused interfaces from the control page.
 - **Display-linked lighting.** Save and switch off on Windows display-off notifications; restore when the display returns, or pause the automation.
-- **Start at login.** Opt in through Settings to launch silently in the tray. The startup lighting choice defaults to the last user state, including manual Off.
+- **Recover lighting at boot.** An optional Windows service restores lighting and follows display power. The UI only needs to run when adjusting lights.
 - **A quiet tray companion.** Closing the window releases the UI while the tray continues working. Unfocused previews pause; light, dark and system appearance are supported.
 
 <a id="get-started"></a>
@@ -63,7 +63,7 @@ OpenRGB, drivers and the SDK service are not bundled. The server must support pr
 
 ### 2. Download and open Lunivra
 
-Download `Lunivra-1.0.0-beta.5-windows-x64.zip` from the [release page](https://github.com/Mornstic/Lunivra/releases/tag/v1.0.0-beta.5), extract it and run `Lunivra.exe`. This is an unsigned portable package; keep the included license notices with it. If needed, install the [Microsoft WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
+Download `Lunivra-1.0.0-beta.6-windows-x64.zip` from the [release page](https://github.com/Mornstic/Lunivra/releases/tag/v1.0.0-beta.6), extract it and run `Lunivra.exe`. This is an unsigned portable package; keep the included license notices with it. If needed, install the [Microsoft WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
 
 <details>
 <summary>Build from source</summary>
@@ -81,9 +81,9 @@ The frontend is packaged static source: **no Node or npm build step is required*
 
 ### 3. Choose a scene, or adjust a device
 
-Use the scene picker on the main screen. Closing the window keeps display sync in the tray; its context menu opens the window or exits. If disconnected, start the SDK server and use the retry action.
+Use the scene picker on the main screen. With system recovery enabled, closing the window exits the UI while the service continues. Standalone mode retains the tray for display sync. If disconnected, start the SDK server and use the retry action.
 
-Enable **登录时启动** in Settings for login startup. Keep the portable executable in a fixed location. If Windows disables it, use the provided system-settings link. The **启动时灯光** setting restores the last choice or uses a fixed capture. [Startup details (Chinese) →](docs/STARTUP.md)
+Enable **开机恢复灯光** in Settings and accept the Windows administrator prompt to install the optional background service. This requires the separate OpenRGB Windows service. Successful setup removes owned legacy Lunivra login entries; the UI does not need login startup. **启动时灯光** restores the last choice, including manual Off, or a fixed capture. [Daily behaviour →](docs/STARTUP.md) · [Service architecture →](docs/SERVICE.md)
 
 ## Compatibility and colour
 
@@ -98,7 +98,7 @@ Scene swatches show intended sRGB colours. Supported models convert them through
 
 ## Render when open, stay quiet in the tray
 
-The background service uses Windows power notifications rather than continuously polling devices. Closing the window destroys its WebView and rendering processes instead of merely hiding them.
+The system service uses Windows power notifications without continuous device polling. It creates no WebView, desktop window or tray. Closing the managed UI exits its process; standalone mode retains a lightweight tray and destroys the WebView.
 
 Window lifecycle, interaction pressure and a ten-minute native run have been measured on the current machine. **An open WebView2 UI still has a memory cost.** Conditions, results and limits are recorded in [performance notes](docs/PERFORMANCE.md); they are not a guarantee for every Windows setup.
 
@@ -106,8 +106,8 @@ Window lifecycle, interaction pressure and a ten-minute native run have been mea
 <summary><strong>Launch flags and local data</strong></summary>
 
 - `--background`: start the tray without opening a window or implying startup-scene restoration.
-- `--startup`: configured by the login-startup switch in Settings; apply the startup-lighting policy when devices and display state permit.
-- Data: `%LOCALAPPDATA%\OpenRGBDisplaySync`, containing preferences, scene snapshots and logs. Existing executable and data paths remain compatible with OpenRGB Studio.
+- `--startup`: legacy login-launch compatibility. With system recovery enabled it never performs a second restore.
+- Standalone data: `%LOCALAPPDATA%\OpenRGBDisplaySync`. Active service data: `%PROGRAMDATA%\Lunivra\data`. Setup retains originals and backups; disabling recovery hands the latest data back to the user directory.
 - The optional service-restart tray action requests elevation and targets a Windows service named `OpenRGB`; it does not install that service.
 
 </details>

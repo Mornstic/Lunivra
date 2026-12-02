@@ -94,28 +94,26 @@
 
   function renderStartup() {
     const value = state.startup;
-    const blocked = !!value?.blocked_by_windows;
+    const issue = state.startupError || value?.error;
     const toggle = $("startupSwitch");
     toggle.setAttribute("aria-checked", String(!!value?.enabled));
     toggle.setAttribute("aria-busy", String(state.startupBusy));
-    toggle.disabled = state.startupBusy || !value || !!state.startupError || blocked;
-    $("startupRow").dataset.error = String(!!state.startupError);
-    $("startupHelp").textContent = state.startupBusy ? (state.startupSaving ? "正在保存…" : "正在读取 Windows 设置…")
-      : state.startupError || (blocked ? "已被 Windows 禁用，请在系统设置中启用"
-        : value?.needs_update ? "启动位置已变化，开启以更新到当前位置"
-          : "登录 Windows 后在托盘中运行");
-    $("startupRetryBtn").classList.toggle("hidden", !state.startupError || state.startupBusy);
-    $("startupWindowsBtn").classList.toggle("hidden", (!blocked && !state.startupError) || state.startupBusy);
+    toggle.disabled = state.startupBusy || !value || !!state.startupError;
+    $("startupRow").dataset.error = String(!!issue);
+    $("startupHelp").textContent = state.startupBusy
+      ? (state.startupSaving ? "正在设置后台服务，请留意 Windows 授权…" : "正在读取后台状态…")
+      : issue || (value?.needs_update ? "后台有更新，更新后即可使用新功能"
+        : value?.enabled ? "系统后台已启用，无需打开界面" : "开机自动恢复，首次设置需管理员授权");
+    $("startupRetryBtn").classList.toggle("hidden", (!issue && !value?.needs_update) || state.startupBusy);
+    $("startupRetryBtn").textContent = value?.needs_update ? "更新后台服务" : "重试";
   }
 
   async function refreshStartup() {
     if (state.startupBusy) return;
-    const focused = document.activeElement;
-    // Read on demand, independently of the OpenRGB connection and preferences.
     state.startupBusy = true;
     renderStartup();
     try {
-      state.startup = await invoke("get_startup_state");
+      state.startup = await invoke("get_service_state");
       state.startupError = null;
     } catch (error) {
       state.startup = null;
@@ -123,26 +121,30 @@
     } finally {
       state.startupBusy = false;
       renderStartup();
-      if (["startupRetryBtn", "startupWindowsBtn", "startupSwitch"].includes(focused?.id)
-          && !$("appearanceModal").classList.contains("hidden") && document.activeElement === document.body) {
-        (state.startupError ? $("startupRetryBtn") : state.startup?.blocked_by_windows ? $("startupWindowsBtn") : $("startupSwitch")).focus({ preventScroll: true });
-      }
     }
   }
 
-  async function toggleStartup() {
-    if (state.startupBusy || !state.startup || state.startupError || state.startup.blocked_by_windows) return;
-    const enabled = !state.startup.enabled;
+  async function toggleStartup(force) {
+    if (state.startupBusy || !state.startup || state.startupError) return;
+    const enabled = typeof force === "boolean" ? force : !state.startup.enabled;
     state.startupBusy = true;
     state.startupSaving = true;
     state.startupError = null;
     renderStartup();
     try {
-      state.startup = await invoke("set_startup_enabled", { enabled });
-      if (state.startup.enabled === enabled) showToast(enabled ? "已开启登录时启动" : "已关闭登录时启动");
+      state.startup = await invoke("set_service_enabled", { enabled });
+      if (state.startup.enabled === enabled && !state.startup.error) {
+        showToast(enabled ? "已开启开机恢复，关闭界面也会继续工作" : "已关闭系统后台恢复");
+        // Service setup and SDK availability are separate outcomes.
+        // A disconnected device must not invalidate successful Windows setup.
+        try {
+          state.data = await invoke("get_studio_state");
+          await refreshLightingSettings();
+          renderAll();
+        } catch { /* The normal connection UI retains its retry action. */ }
+      }
     } catch (error) {
-      // A write may have partially succeeded: re-read rather than assuming rollback.
-      try { state.startup = await invoke("get_startup_state"); }
+      try { state.startup = await invoke("get_service_state"); }
       catch { state.startup = null; }
       state.startupError = String(error);
     } finally {
@@ -150,7 +152,7 @@
       state.startupSaving = false;
       renderStartup();
       if (!$("appearanceModal").classList.contains("hidden")) {
-        (state.startupError ? $("startupRetryBtn") : state.startup?.blocked_by_windows ? $("startupWindowsBtn") : $("startupSwitch")).focus({ preventScroll: true });
+        (state.startupError || state.startup?.error || state.startup?.needs_update ? $("startupRetryBtn") : $("startupSwitch")).focus({ preventScroll: true });
       }
     }
   }
@@ -2084,15 +2086,14 @@
     };
     $("appearanceSelect").addEventListener("change", () => setDisplayPreference({ appearance: $("appearanceSelect").value }));
     $("motionSwitch").addEventListener("click", () => setDisplayPreference({ previewMotion: state.data?.prefs?.preview_motion === false }));
-    $("startupSwitch").addEventListener("click", toggleStartup);
-    $("startupRetryBtn").addEventListener("click", refreshStartup);
+    $("startupSwitch").addEventListener("click", () => toggleStartup());
+    $("startupRetryBtn").addEventListener("click", () => {
+      if (state.startup?.enabled && (state.startup.error || state.startup.needs_update)) toggleStartup(true);
+      else refreshStartup();
+    });
     $("startupLightingSelect").addEventListener("change", () => saveStartupLighting(false));
     $("updateStartupLightingBtn").addEventListener("click", () => saveStartupLighting(true));
     $("lightingRetryBtn").addEventListener("click", refreshLightingSettings);
-    $("startupWindowsBtn").addEventListener("click", async () => {
-      try { await invoke("open_startup_settings"); }
-      catch (error) { showToast(String(error)); }
-    });
     window.addEventListener("focus", () => {
       if (!appearanceModal.classList.contains("hidden")) { refreshStartup(); refreshLightingSettings(); }
     });

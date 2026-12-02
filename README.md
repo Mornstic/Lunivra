@@ -10,11 +10,11 @@
   <a href="#get-started"><img src="docs/images/badges/sdk.svg" alt="OpenRGB SDK v6" /></a>
   <a href="LICENSE"><img src="docs/images/badges/license.svg" alt="MIT license" /></a>
   <a href="https://github.com/Mornstic/Lunivra/actions/workflows/windows.yml"><img src="https://github.com/Mornstic/Lunivra/actions/workflows/windows.yml/badge.svg?branch=main" alt="Windows build" /></a>
-  <a href="https://github.com/Mornstic/Lunivra/releases/tag/v1.0.0-beta.5"><img src="docs/images/badges/status.svg" alt="Beta release" /></a>
+  <a href="https://github.com/Mornstic/Lunivra/releases/tag/v1.0.0-beta.6"><img src="docs/images/badges/status.svg" alt="Beta release" /></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Mornstic/Lunivra/releases/tag/v1.0.0-beta.5">下载 Windows Beta</a> ·
+  <a href="https://github.com/Mornstic/Lunivra/releases/tag/v1.0.0-beta.6">下载 Windows Beta</a> ·
   <a href="#get-started">开始使用</a> ·
   <a href="docs/SCENES.md">场景与配色</a> ·
   <a href="docs/PERFORMANCE.md">性能实测</a> ·
@@ -34,7 +34,7 @@ Lunivra 通过本机 OpenRGB SDK 控制兼容设备的灯光。选一个场景�
 
 <p align="center"><sub>当前界面与模拟设备状态的预览。机箱为示意，不读取真实风扇转速。</sub></p>
 
-> **1.0.0-beta.5** · Windows x64 便携版。需要独立运行的 OpenRGB SDK v6 和 WebView2 Runtime；本机配色已按目视效果收敛，其他设备仍需验证。
+> **1.0.0-beta.6** · Windows x64 便携版。需要独立运行的 OpenRGB SDK v6 和 WebView2 Runtime；本机配色已按目视效果收敛，其他设备仍需验证。
 
 ## 日常灯光，几步就好
 
@@ -42,7 +42,7 @@ Lunivra 通过本机 OpenRGB SDK 控制兼容设备的灯光。选一个场景�
 - **分组微调** — 整机联动，或单独选择主板与风扇、内存；只显示设备支持的灯效与参数。
 - **找到对应接口** — 闪灯定位后重命名接口，隐藏控制页面中不使用的接口。
 - **随屏关灯** — Windows 熄屏时保存并关灯，亮屏后恢复；也可以暂停自动联动。
-- **登录自启** — 在设置中选择登录 Windows 后静默进入托盘，启动时默认恢复上次灯光。
+- **开机恢复灯光** — 系统后台负责恢复和随屏关灯；界面无需登录自启，只在调灯时打开。
 - **安静常驻** — 关闭窗口释放界面，托盘继续工作；失焦时暂停动态预览，支持浅色、深色和跟随系统。
 
 <a id="get-started"></a>
@@ -63,7 +63,7 @@ Lunivra 不附带 OpenRGB、设备驱动或 SDK 服务。服务端必须支持�
 
 ### 2. 下载并打开 Lunivra
 
-在[发行页面](https://github.com/Mornstic/Lunivra/releases/tag/v1.0.0-beta.5)下载 `Lunivra-1.0.0-beta.5-windows-x64.zip`，解压后运行 `Lunivra.exe`。这是未签名便携包，无需安装；保留随附的许可文件。Windows 未预装 Runtime 时，请先安装 [Microsoft WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。
+在[发行页面](https://github.com/Mornstic/Lunivra/releases/tag/v1.0.0-beta.6)下载 `Lunivra-1.0.0-beta.6-windows-x64.zip`，解压后运行 `Lunivra.exe`。这是未签名便携包；基本使用直接运行，启用开机恢复时安装可选系统服务。保留随附的许可文件。Windows 未预装 Runtime 时，请先安装 [Microsoft WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。
 
 <details>
 <summary>从源码构建</summary>
@@ -81,9 +81,9 @@ cargo build --locked --release --features tauri/custom-protocol --manifest-path 
 
 ### 3. 选场景，或按设备调整
 
-在主屏选择场景即可。关闭窗口后，随屏关灯服务保留在托盘；右键托盘可以重新打开或退出。连接断开时，先启动 SDK 服务，再点击主屏“重试连接”。
+在主屏选择场景即可。启用系统后台后，关闭窗口会退出界面，灯光恢复和随屏关灯继续工作；未启用时关闭窗口保留托盘。连接断开时，先启动 SDK 服务，再点击主屏“重试连接”。
 
-需要登录自启时，在设置中开启“登录时启动”。便携程序请放在固定目录；若被 Windows 禁用，按设置中的入口到系统启用。“启动时灯光”默认恢复上次选择，包括手动关灯；也可固定使用当前灯光。[自启说明 →](docs/STARTUP.md)
+在设置中开启“开机恢复灯光”，按 Windows 提示授权一次，即可安装系统后台；这需要预先安装 OpenRGB Windows 服务。启用成功后移除 Lunivra 旧的登录自启项，无需再让界面开机启动。“启动时灯光”默认恢复上次选择，包括手动关灯，也可保存固定灯光。[日常使用 →](docs/STARTUP.md) · [后台服务 →](docs/SERVICE.md)
 
 ## 兼容性与颜色
 
@@ -98,7 +98,7 @@ cargo build --locked --release --features tauri/custom-protocol --manifest-path 
 
 ## 轻量常驻，开窗时再渲染
 
-后台通过 Windows 电源通知工作，不持续轮询设备。关闭窗口会销毁 WebView 界面和渲染进程，而不是仅隐藏窗口。
+系统后台使用 Windows 电源通知，不持续轮询设备，也不创建 WebView、窗口或托盘。启用后台后关闭窗口会退出界面进程；未启用时保留轻量托盘并销毁 WebView。
 
 已完成本机的窗口循环、交互压力和 10 分钟运行验证。**开窗时仍有 WebView2 的内存开销**；测试条件、数据和限制都记录在 [性能实测](docs/PERFORMANCE.md)，不将单机结果当作所有设备的保证。
 
@@ -106,8 +106,8 @@ cargo build --locked --release --features tauri/custom-protocol --manifest-path 
 <summary><strong>启动参数与数据位置</strong></summary>
 
 - `--background`：只启动托盘，不主动打开窗口，也不意味着恢复开机灯效。
-- `--startup`：由设置中的登录自启开关配置，在设备与屏幕就绪后应用设置中的启动灯光策略。
-- 数据目录：`%LOCALAPPDATA%\OpenRGBDisplaySync`，保存偏好、场景快照和日志。数据路径为兼容已有配置而保留；分发程序和本地部署统一使用 `Lunivra.exe`。
+- `--startup`：旧登录启动兼容参数；已启用系统后台时不会重复恢复。无需再手动配置登录自启。
+- 未启用后台时，数据位于 `%LOCALAPPDATA%\OpenRGBDisplaySync`。启用后活动数据迁入 `%PROGRAMDATA%\Lunivra\data`，保留旧文件与备份；关闭后台时将最新配置交回用户目录。分发程序和本地部署统一使用 `Lunivra.exe`。
 - 托盘中的“重启灯控服务”会请求管理员权限，操作名为 `OpenRGB` 的 Windows 服务；程序不代替服务安装。
 
 </details>

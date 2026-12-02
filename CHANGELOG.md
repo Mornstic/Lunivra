@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-beta.6
+
+- Replace UI login startup with optional Windows service recovery. A LocalService process owns startup lighting and display sync; the UI sends authenticated loopback requests to that same engine.
+- Install, update, repair and disable the service through Settings with Windows elevation. Remove owned legacy login entries only after a healthy service is confirmed; hand current data back when disabled.
+- Separate SDK availability from service setup success. Add explicit service status, recovery actions and isolated UI/IPC regressions.
+- With service recovery enabled, closing the last window exits the UI while lighting continues. Preserve colour calibration and keep hardware flash writes out of this feature.
+
 ## 1.0.0-beta.5
 
 - Unify both settings dropdowns with one accessible combobox component, matching light/dark surfaces, checkmarks and keyboard focus. Add browser coverage for keyboard selection, pointer selection, cancellation, disabled state and viewport placement.

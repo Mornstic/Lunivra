@@ -6,6 +6,7 @@ mod commands;
 mod openrgb;
 mod power;
 mod startup;
+mod service;
 mod sync;
 
 use std::sync::atomic::Ordering;
@@ -244,6 +245,15 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     app.listen("sync-pause-changed", move |_| {
         let _ = pause_from_window.set_checked(sync::PAUSED.load(Ordering::SeqCst));
     });
+    let pause_from_service = pause_item.clone();
+    app.listen("sync-changed", move |_| {
+        if service::managed() {
+            if let Ok(prefs) = sync::load_prefs_checked() {
+                sync::PAUSED.store(prefs.sync_paused, Ordering::SeqCst);
+                let _ = pause_from_service.set_checked(prefs.sync_paused);
+            }
+        }
+    });
     TrayIconBuilder::with_id("main-tray")
         .icon(icon)
         .tooltip("Lunivra · 随屏控灯运行中")
@@ -264,22 +274,20 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
             "off" => {
                 let handle = app.clone();
                 std::thread::spawn(move || {
-                    sync::cancel_startup_restore();
-                    let _ = sync::turn_off_lights(true);
+                    let _ = commands::turn_off_now();
                     let _ = handle.emit("sync-changed", ());
                 });
             }
             "on" => {
                 let handle = app.clone();
                 std::thread::spawn(move || {
-                    sync::cancel_startup_restore();
-                    let _ = sync::restore_lights(true);
+                    let _ = commands::restore_now();
                     let _ = handle.emit("sync-changed", ());
                 });
             }
             "pause" => {
-                let next = !sync::PAUSED.load(Ordering::Relaxed);
-                if let Err(error) = sync::set_sync_paused(next) {
+                let next = commands::get_studio_state().map(|s|!s.sync.paused).unwrap_or(!sync::PAUSED.load(Ordering::Relaxed));
+                if let Err(error) = commands::toggle_sync_paused(app.clone(),next) {
                     let _ = pause_clone.set_checked(!next);
                     sync::log_info(&format!("Cannot save pause setting: {error}"));
                     let _ = app.emit("sync-error", error);
@@ -316,6 +324,21 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
 }
 
 fn main() {
+    let initial_args: Vec<String> = std::env::args().collect();
+    if initial_args.get(1).is_some_and(|v|v=="--service") {
+        if let Err(error)=service::run_dispatcher(){eprintln!("{error}");std::process::exit(1);}
+        return;
+    }
+    if initial_args.get(1).is_some_and(|v|v=="--configure-service") {
+        let result=if initial_args.len()==5 && ["enable","disable"].contains(&initial_args[2].as_str()) {
+            service::configure_elevated(initial_args[2]=="enable",&initial_args[3],std::path::Path::new(&initial_args[4]))
+        } else {Err("服务设置参数无效".into())};
+        if let Err(error)=result {
+            if let Some(directory)=initial_args.get(4){let _=std::fs::write(std::path::Path::new(directory).join("service-setup-error.txt"),error);}
+            std::process::exit(1);
+        }
+        return;
+    }
     #[cfg(windows)]
     set_app_user_model_id();
 
@@ -326,7 +349,7 @@ fn main() {
         match cmd.as_str() {
             "--test-off" => {
                 attach_parent_console();
-                match sync::turn_off_lights(true) {
+                match commands::turn_off_now().map(|_| true) {
                     Ok(ok) => {
                         println!("TurnOffLights: {ok}");
                         std::process::exit(if ok { 0 } else { 1 });
@@ -339,7 +362,7 @@ fn main() {
             }
             "--test-on" => {
                 attach_parent_console();
-                match sync::restore_lights(true) {
+                match commands::restore_now().map(|_| true) {
                     Ok(ok) => {
                         println!("RestoreLights: {ok}");
                         std::process::exit(if ok { 0 } else { 1 });
@@ -359,7 +382,7 @@ fn main() {
         }
     }
 
-    let startup_mode = restore_on_launch(&args);
+    let startup_mode = restore_on_launch(&args) && !service::managed();
     let without_window = launch_without_window(&args);
 
     let app = tauri::Builder::default()
@@ -373,6 +396,8 @@ fn main() {
             startup::get_startup_state,
             startup::set_startup_enabled,
             startup::open_startup_settings,
+            service::get_service_state,
+            service::set_service_enabled,
             lighting::get_lighting_settings,
             lighting::set_startup_lighting,
             lighting::capture_startup_lighting,
@@ -406,6 +431,10 @@ fn main() {
             }
             if startup_mode { sync::mark_startup_restore(); }
             setup_tray(app.handle())?;
+            if service::managed() {
+                let service_handle=app.handle().clone();
+                service::subscribe(move || {let _=service_handle.emit("sync-changed",());});
+            }
 
             let handle = app.handle().clone();
             let appearance_handle = app.handle().clone();
@@ -436,9 +465,9 @@ fn main() {
 
     app.run(|_app_handle, event| {
         if let RunEvent::ExitRequested { code, api, .. } = event {
-            // Closing the window destroys WebView2 to keep background RSS minimal;
-            // only explicit app.exit(0) from the tray quits the daemon.
-            if code.is_none() {
+            // With Windows recovery enabled, no per-user tray daemon is needed.
+            // Standalone mode retains its tray to receive display notifications.
+            if code.is_none() && !service::managed() {
                 api.prevent_exit();
             }
         }

@@ -17,7 +17,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ModeDto {
     pub index: i32,
     pub name: String,
@@ -36,7 +36,7 @@ pub struct ModeDto {
     pub color_hex: String,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ZoneDto {
     pub key: String,
     pub index: usize,
@@ -49,7 +49,7 @@ pub struct ZoneDto {
     pub color_hex: String,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ControllerDto {
     pub id: u32,
     pub name: String,
@@ -73,6 +73,16 @@ pub struct ScenePalette {
     pub ram_brightness_pct: u8,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ScenePaletteDto {
+    pub id: String, pub board_color: String, pub ram_color: String,
+    pub board_brightness_pct: u8, pub ram_brightness_pct: u8,
+}
+fn scene_palettes() -> Vec<ScenePaletteDto> {
+    SCENE_PALETTES.iter().map(|p| ScenePaletteDto {id:p.id.into(),board_color:p.board_color.into(),ram_color:p.ram_color.into(),
+        board_brightness_pct:p.board_brightness_pct,ram_brightness_pct:p.ram_brightness_pct}).collect()
+}
+
 // One source for the colors sent to hardware and shown by the scene picker.
 const SCENE_PALETTES: &[ScenePalette] = &[
     ScenePalette { id: "moonlight", board_color: "#D8E6FF", ram_color: "#D8E6FF", board_brightness_pct: 59, ram_brightness_pct: 70 },
@@ -89,20 +99,20 @@ fn scene_palette(id: &str) -> Option<&'static ScenePalette> {
     SCENE_PALETTES.iter().find(|palette| palette.id == id)
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StudioStateDto {
     pub connected: bool,
     pub error: Option<String>,
     pub prefs_error: Option<String>,
     pub controllers: Vec<ControllerDto>,
     pub lighting_signature: Option<String>,
-    pub scene_palettes: Vec<ScenePalette>,
+    pub scene_palettes: Vec<ScenePaletteDto>,
     pub prefs: StudioPrefs,
     pub sync: SyncStatusSummary,
     pub action_report: Option<ActionReport>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DeviceActionResult {
     pub device_id: Option<u32>,
     pub device_name: String,
@@ -110,7 +120,7 @@ pub struct DeviceActionResult {
     pub detail: String,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ActionReport {
     pub action: String,
     pub results: Vec<DeviceActionResult>,
@@ -146,7 +156,7 @@ fn record_successful_action(client: &mut OpenRgbClient, results: &mut Vec<Device
     sync::schedule_debounced_save();
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ApplyModeRequest {
     pub device_ids: Vec<u32>,
     pub mode_name: Option<String>,
@@ -503,7 +513,7 @@ pub fn build_studio_state() -> StudioStateDto {
                 prefs_error,
                 controllers: dtos,
                 lighting_signature: lighting_signature(&list, &prefs),
-                scene_palettes: SCENE_PALETTES.to_vec(),
+                scene_palettes: scene_palettes(),
                 prefs,
                 sync: sync_sum,
                 action_report: None,
@@ -515,7 +525,7 @@ pub fn build_studio_state() -> StudioStateDto {
             prefs_error,
             controllers: Vec::new(),
             lighting_signature: None,
-            scene_palettes: SCENE_PALETTES.to_vec(),
+            scene_palettes: scene_palettes(),
             prefs,
             sync: sync_sum,
             action_report: None,
@@ -526,11 +536,12 @@ pub fn build_studio_state() -> StudioStateDto {
 // SDK waits and snapshot I/O must not block the native window event loop.
 // The SDK gate still serialises device access across these background commands.
 #[tauri::command(async)]
-pub fn get_studio_state() -> StudioStateDto {
+pub fn get_studio_state() -> Result<StudioStateDto, String> {
+    if let Some(value) = crate::service::call("get_studio_state", serde_json::Value::Null) { return value; }
     if sync::startup_restore_pending() && sync::startup_restore_ready() {
         crate::power::request_reconcile();
     }
-    build_studio_state()
+    Ok(build_studio_state())
 }
 
 const MODE_FLAG_REQUIRES_ENTIRE_DEVICE: u32 = 1 << 10;
@@ -653,6 +664,7 @@ fn apply_builtin_scene(client: &mut OpenRgbClient, controller: &ControllerInfo, 
 
 #[tauri::command(async)]
 pub fn apply_mode(req: ApplyModeRequest) -> Result<StudioStateDto, String> {
+    if let Some(value) = crate::service::call("apply_mode", serde_json::json!({"req":req})) { return value; }
     if let Some(hex) = &req.color_hex {
         let clean = hex.strip_prefix('#').unwrap_or(hex);
         if clean.len() != 6 || !clean.bytes().all(|byte| byte.is_ascii_hexdigit()) {
@@ -855,6 +867,7 @@ pub fn apply_mode(req: ApplyModeRequest) -> Result<StudioStateDto, String> {
 
 #[tauri::command(async)]
 pub fn apply_preset(preset_id: String) -> Result<StudioStateDto, String> {
+    if let Some(value) = crate::service::call("apply_preset", serde_json::json!({"presetId":preset_id})) { return value; }
     sync::cancel_startup_restore();
     let prefs = sync::load_prefs();
 
@@ -930,6 +943,7 @@ pub fn apply_preset(preset_id: String) -> Result<StudioStateDto, String> {
 
 #[tauri::command(async)]
 pub fn save_custom_preset(name: String) -> Result<StudioStateDto, String> {
+    if let Some(value) = crate::service::call("save_custom_preset", serde_json::json!({"name":name})) { return value; }
     let trimmed = name.trim();
     if trimmed.is_empty() {
         return Err("预设名称不能为空".into());
@@ -965,6 +979,7 @@ pub fn save_custom_preset(name: String) -> Result<StudioStateDto, String> {
 
 #[tauri::command(async)]
 pub fn delete_custom_preset(id: String) -> Result<StudioStateDto, String> {
+    if let Some(value) = crate::service::call("delete_custom_preset", serde_json::json!({"id":id})) { return value; }
     sync::update_prefs(|prefs| {
         let before = prefs.custom_presets.len();
         prefs.custom_presets.retain(|p| p.id != id);
@@ -976,6 +991,7 @@ pub fn delete_custom_preset(id: String) -> Result<StudioStateDto, String> {
 
 #[tauri::command(async)]
 pub fn rename_custom_preset(id: String, name: String) -> Result<StudioStateDto, String> {
+    if let Some(value) = crate::service::call("rename_custom_preset", serde_json::json!({"id":id,"name":name})) { return value; }
     let trimmed = name.trim();
     if trimmed.is_empty() { return Err("场景名称不能为空".into()); }
     if trimmed.chars().count() > 20 { return Err("场景名称不能超过 20 个字".into()); }
@@ -989,6 +1005,7 @@ pub fn rename_custom_preset(id: String, name: String) -> Result<StudioStateDto, 
 
 #[tauri::command(async)]
 pub fn update_custom_preset(id: String) -> Result<StudioStateDto, String> {
+    if let Some(value) = crate::service::call("update_custom_preset", serde_json::json!({"id":id})) { return value; }
     let captured: Vec<SavedControllerState> = sync::with_sdk_gate(|client| {
         let live = client.get_controllers()?;
         if live.is_empty() { return Err("没有检测到可保存的灯光设备".into()); }
@@ -1004,11 +1021,13 @@ pub fn update_custom_preset(id: String) -> Result<StudioStateDto, String> {
 
 #[tauri::command(async)]
 pub fn blink_identify(device_id: u32, zone_index: Option<usize>) -> Result<(), String> {
+    if let Some(value) = crate::service::call("blink_identify", serde_json::json!({"deviceId":device_id,"zoneIndex":zone_index})) { return value; }
     sync::blink_identify(device_id, zone_index)
 }
 
 #[tauri::command(async)]
 pub fn blink_identify_group(device_ids: Vec<u32>) -> Result<(), String> {
+    if let Some(value) = crate::service::call("blink_identify_group", serde_json::json!({"deviceIds":device_ids})) { return value; }
     sync::blink_identify_group(&device_ids)
 }
 
@@ -1022,6 +1041,7 @@ pub fn update_prefs(
     zone_alias: Option<String>,
     zone_hidden: Option<bool>,
 ) -> Result<StudioStateDto, String> {
+    if let Some(value) = crate::service::call("update_prefs", serde_json::json!({"ramSync":ram_sync,"caseSync":case_sync,"appearance":appearance,"previewMotion":preview_motion,"zoneKey":zone_key,"zoneAlias":zone_alias,"zoneHidden":zone_hidden})) {return value;}
     if appearance.as_deref().is_some_and(|value| !["system", "light", "dark"].contains(&value)) {
         return Err("不支持的外观设置".into());
     }
@@ -1053,6 +1073,7 @@ pub fn update_prefs(
 
 #[tauri::command(async)]
 pub fn toggle_sync_paused(app: tauri::AppHandle, paused: bool) -> Result<StudioStateDto, String> {
+    if let Some(value) = crate::service::call("toggle_sync_paused", serde_json::json!({"paused":paused})) { return value; }
     use tauri::Emitter;
     sync::set_sync_paused(paused)?;
     sync::log_info(&format!("Paused={paused}"));
@@ -1063,6 +1084,7 @@ pub fn toggle_sync_paused(app: tauri::AppHandle, paused: bool) -> Result<StudioS
 
 #[tauri::command(async)]
 pub fn turn_off_now() -> Result<StudioStateDto, String> {
+    if let Some(value) = crate::service::call("turn_off_now", serde_json::Value::Null) { return value; }
     sync::cancel_startup_restore();
     let outcomes = sync::turn_off_lights_detailed(true)?.unwrap_or_default();
     if outcomes.iter().any(|outcome| outcome.applied) { sync::cancel_startup_restore(); }
@@ -1071,6 +1093,7 @@ pub fn turn_off_now() -> Result<StudioStateDto, String> {
 
 #[tauri::command(async)]
 pub fn restore_now() -> Result<StudioStateDto, String> {
+    if let Some(value) = crate::service::call("restore_now", serde_json::Value::Null) { return value; }
     sync::cancel_startup_restore();
     let outcomes = sync::restore_lights_detailed(true)?.unwrap_or_default();
     if outcomes.iter().any(|outcome| outcome.applied) { sync::cancel_startup_restore(); }
@@ -1079,6 +1102,7 @@ pub fn restore_now() -> Result<StudioStateDto, String> {
 
 #[tauri::command(async)]
 pub fn undo_last() -> Result<StudioStateDto, String> {
+    if let Some(value) = crate::service::call("undo_last", serde_json::Value::Null) { return value; }
     sync::cancel_startup_restore();
     let outcomes = sync::undo_last_change_detailed()?;
     if outcomes.iter().any(|outcome| outcome.applied) { sync::cancel_startup_restore(); }

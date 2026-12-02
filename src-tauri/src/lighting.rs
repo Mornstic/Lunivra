@@ -28,7 +28,7 @@ pub struct StartupLighting {
     pub fixed: Option<Vec<SavedControllerState>>,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize)]
 pub struct LightingSettings {
     pub mode: StartupMode,
     pub fixed_name: Option<String>,
@@ -52,6 +52,9 @@ pub fn save_error() -> Option<String> {
 }
 fn cache() -> &'static Mutex<Cache> {
     CACHE.get_or_init(|| Mutex::new(Cache::default()))
+}
+pub fn reset_cache() {
+    if let Ok(mut state)=cache().lock(){*state=Cache::default();}
 }
 fn memory_path() -> PathBuf {
     sync::data_dir().join("remembered_lighting.json")
@@ -198,10 +201,12 @@ fn settings(value: StartupLighting) -> LightingSettings {
 }
 #[tauri::command(async)]
 pub fn get_lighting_settings() -> Result<LightingSettings, String> {
+    if let Some(value) = crate::service::call("get_lighting_settings", serde_json::Value::Null) {return value;}
     Ok(settings(startup()?))
 }
 #[tauri::command(async)]
 pub fn set_startup_lighting(mode: String) -> Result<LightingSettings, String> {
+    if let Some(value) = crate::service::call("set_startup_lighting", serde_json::json!({"mode":mode})) {return value;}
     let _guard = SETTINGS_GATE.lock().map_err(|_| "启动灯光设置暂不可用")?;
     let mut value = startup()?;
     value.mode = match mode.as_str() {
@@ -215,6 +220,7 @@ pub fn set_startup_lighting(mode: String) -> Result<LightingSettings, String> {
 }
 #[tauri::command(async)]
 pub fn capture_startup_lighting(name: String) -> Result<LightingSettings, String> {
+    if let Some(value) = crate::service::call("capture_startup_lighting", serde_json::json!({"name":name})) {return value;}
     let _guard = SETTINGS_GATE.lock().map_err(|_| "启动灯光设置暂不可用")?;
     if name.trim().is_empty() || name.chars().count() > 40 {
         return Err("灯光名称无效".into());

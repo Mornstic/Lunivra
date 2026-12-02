@@ -80,7 +80,7 @@ impl Default for StudioPrefs {
     }
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SyncStatusSummary {
     pub paused: bool,
     pub turned_off_by_sync: bool,
@@ -134,11 +134,17 @@ fn gate() -> &'static Mutex<()> {
     GATE.get_or_init(|| Mutex::new(()))
 }
 
+pub fn flush_when_idle() -> Result<(), String> {
+    let _guard = gate().lock().map_err(|e| e.to_string())?;
+    crate::lighting::flush()
+}
+
 fn undo_slot() -> &'static Mutex<Option<Vec<SavedControllerState>>> {
     UNDO_SNAPSHOT.get_or_init(|| Mutex::new(None))
 }
 
 pub fn data_dir() -> PathBuf {
+    if crate::service::is_process() || crate::service::managed() { return crate::service::data_dir(); }
     // Tests never write to the real user profile. Hardware tests must opt in
     // to a separate profile explicitly with STUDIO_TEST_DATA_ROOT.
     #[cfg(test)]
@@ -682,14 +688,19 @@ pub fn restore_on_startup() -> Result<bool, String> {
     result
 }
 
+fn startup_display_ready() -> bool {
+    let display=LAST_DISPLAY_STATE.load(Ordering::SeqCst);
+    matches!(display,1|2) || (display == -1 && crate::service::is_process())
+}
+
 pub fn restore_pending_startup() -> Result<bool, String> {
     if !startup_restore_pending() || !STARTUP_RESTORE_READY.load(Ordering::SeqCst) {
         return Ok(false);
     }
     let _g = gate().lock().map_err(|e| e.to_string())?;
-    // Do not restore until Windows has actually reported that the display is
-    // on or dimmed. The initial -1 means that its state is still unknown.
-    if !startup_restore_pending() || !matches!(LAST_DISPLAY_STATE.load(Ordering::SeqCst), 1 | 2) {
+    // Interactive launches wait for a known display state. The system service
+    // may restore before logon while state is unknown; explicit Off still defers.
+    if !startup_restore_pending() || !startup_display_ready() {
         return Ok(false);
     }
     load_prefs_checked()?;
@@ -702,7 +713,7 @@ pub fn restore_pending_startup() -> Result<bool, String> {
         return Ok(false);
     }
     let mut client = OpenRgbClient::connect_with_retry(20, 500)?;
-    if !startup_restore_pending() || !matches!(LAST_DISPLAY_STATE.load(Ordering::SeqCst), 1 | 2) {
+    if !startup_restore_pending() || !startup_display_ready() {
         return Ok(false);
     }
     let controllers = client.get_controllers()?;

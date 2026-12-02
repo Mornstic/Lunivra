@@ -126,6 +126,7 @@ where
 // Keep one worker in flight. If Windows reports another transition while an
 // SDK command is running, reconcile again using the latest display state.
 pub fn request_reconcile() {
+    if crate::service::managed() || crate::service::stopping() { return; }
     SYNC_GENERATION.fetch_add(1, Ordering::SeqCst);
     if SYNC_WORKER_RUNNING.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_err() {
         return;
@@ -151,6 +152,27 @@ pub fn request_reconcile() {
             notify_ui();
         }
     }));
+}
+
+pub fn start_service_watcher(handle: windows::Win32::System::Services::SERVICE_STATUS_HANDLE, on_change: impl Fn() + Send + Sync + 'static) -> Result<(),String> {
+    let _=ON_CHANGE_CALLBACK.set(Box::new(on_change));
+    unsafe { RegisterPowerSettingNotification(windows::Win32::Foundation::HANDLE(handle.0),&GUID_CONSOLE_DISPLAY_STATE,windows::Win32::UI::WindowsAndMessaging::DEVICE_NOTIFY_SERVICE_HANDLE).map_err(|e|e.to_string())?; }
+    Ok(())
+}
+
+pub unsafe fn service_power_event(event:u32,data:*mut std::ffi::c_void) {
+    if event==PBT_POWERSETTINGCHANGE && !data.is_null() {
+        let setting=&*data.cast::<POWERBROADCAST_SETTING>();
+        if setting.PowerSetting==GUID_CONSOLE_DISPLAY_STATE && setting.DataLength>=4 {
+            let state=std::ptr::read_unaligned(setting.Data.as_ptr().cast::<i32>());
+            sync::LAST_DISPLAY_STATE.store(state,Ordering::SeqCst);
+            request_reconcile();
+        }
+    } else if event==PBT_APMSUSPEND {
+        SUSPENDED.store(true,Ordering::SeqCst);request_reconcile();
+    } else if event==PBT_APMRESUMEAUTOMATIC || event==PBT_APMRESUMESUSPEND {
+        SUSPENDED.store(false,Ordering::SeqCst);request_reconcile();
+    }
 }
 
 #[cfg(test)]
