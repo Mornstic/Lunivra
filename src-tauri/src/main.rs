@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod color;
+mod lighting;
 mod commands;
 mod openrgb;
 mod power;
@@ -56,6 +57,10 @@ fn launch_without_window(args: &[String]) -> bool {
     has_launch_flag(args, "--startup") || has_launch_flag(args, "--background")
 }
 
+fn restore_on_launch(args: &[String]) -> bool {
+    has_launch_flag(args, "--startup") || !has_launch_flag(args, "--background")
+}
+
 #[cfg(test)]
 mod appearance_tests {
     use super::*;
@@ -83,6 +88,9 @@ mod appearance_tests {
         assert!(!has_launch_flag(&background, "--startup"));
         assert!(launch_without_window(&["--startup".into()]));
         assert!(!launch_without_window(&["program.exe".into()]));
+        assert!(restore_on_launch(&[]));
+        assert!(restore_on_launch(&["--startup".into()]));
+        assert!(!restore_on_launch(&background));
     }
 
     #[test]
@@ -289,7 +297,16 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                 let _ = commands::open_log_file();
             }
             "quit" => {
-                app.exit(0);
+                let handle = app.clone();
+                std::thread::spawn(move || {
+                    if let Err(error) = lighting::flush() {
+                        sync::log_info(&error);
+                        show_or_create_main_window(&handle);
+                        let _ = handle.emit("sync-error", error);
+                        return;
+                    }
+                    handle.exit(0);
+                });
             }
             _ => {}
         })
@@ -342,7 +359,7 @@ fn main() {
         }
     }
 
-    let startup_mode = has_launch_flag(&args, "--startup");
+    let startup_mode = restore_on_launch(&args);
     let without_window = launch_without_window(&args);
 
     let app = tauri::Builder::default()
@@ -356,6 +373,9 @@ fn main() {
             startup::get_startup_state,
             startup::set_startup_enabled,
             startup::open_startup_settings,
+            lighting::get_lighting_settings,
+            lighting::set_startup_lighting,
+            lighting::capture_startup_lighting,
             commands::apply_mode,
             commands::apply_preset,
             commands::save_custom_preset,
@@ -368,7 +388,6 @@ fn main() {
             commands::toggle_sync_paused,
             commands::turn_off_now,
             commands::restore_now,
-            commands::save_default_now,
             commands::undo_last,
             commands::restart_lighting_service,
             commands::open_log_file,
@@ -376,6 +395,8 @@ fn main() {
             commands::drag_main_window,
         ])
         .setup(move |app| {
+            let memory_handle = app.handle().clone();
+            lighting::on_save_error(move |error| { let _ = memory_handle.emit("lighting-save-error", error); });
             match sync::load_prefs_checked() {
                 Ok(prefs) => sync::PAUSED.store(prefs.sync_paused, Ordering::SeqCst),
                 Err(error) => {
@@ -400,10 +421,12 @@ fn main() {
                 std::thread::spawn(move || {
                     if let Err(error) = sync::restore_on_startup() {
                         sync::log_info(&format!("Startup restore failed: {error}"));
+                        let _ = handle2.emit("sync-error", format!("启动灯光未恢复：{error}"));
                     }
                     let _ = handle2.emit("sync-changed", ());
                 });
-            } else if !without_window {
+            }
+            if !without_window {
                 show_or_create_main_window(app.handle());
             }
             Ok(())

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-beta.3
+
+- Remember the last user lighting choice, including explicit Off, separately from temporary display-off recovery. Automatic resume never overrides manual Off.
+- Put startup lighting in Settings: restore the last state by default, or capture a fixed lighting setup. Remove the ambiguous home-screen startup bookmark. Daily adjustments do not replace fixed startup lighting.
+- Apply the same lighting policy on a fresh manual launch and a login launch. Opening an existing tray window leaves the current lighting alone. Pausing display sync does not disable startup lighting.
+- Capture acknowledged lighting under the SDK gate and coalesce memory writes; flush on exit and Windows session ending. Surface save failures and retain unreadable files.
+- Migrate old startup defaults without modifying legacy snapshots, settings or device calibration. Keep colour conversion unchanged.
+
 ## 1.0.0-beta.2
 
 - Add a login-startup switch to Settings, backed by the current user's Windows startup entry. Read the actual registry state on opening Settings and returning from Windows; report system-disabled entries and moved executables without background polling or an OpenRGB dependency.

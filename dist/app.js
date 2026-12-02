@@ -40,6 +40,11 @@
     startupBusy: false,
     startupSaving: false,
     startupError: null,
+    lightingSettings: null,
+    lightingBusy: false,
+    lightingSaving: false,
+    lightingError: null,
+    memoryErrorShown: null,
     gestureSerial: 0,
     activePreset: null,
     sceneApplying: null,
@@ -144,6 +149,76 @@
       renderStartup();
       if (!$("appearanceModal").classList.contains("hidden")) {
         (state.startupError ? $("startupRetryBtn") : state.startup?.blocked_by_windows ? $("startupWindowsBtn") : $("startupSwitch")).focus({ preventScroll: true });
+      }
+    }
+  }
+
+  function renderLightingSettings() {
+    const value = state.lightingSettings;
+    const select = $("startupLightingSelect");
+    select.value = value?.mode || "last";
+    select.options[1].textContent = value?.has_fixed ? "固定灯光" : "使用当前灯光";
+    select.disabled = state.lightingBusy || !value || !!state.lightingError;
+    select.setAttribute("aria-busy", String(state.lightingBusy));
+    $("lightingPreference").dataset.error = String(!!state.lightingError);
+    $("startupLightingHelp").textContent = state.lightingBusy
+      ? (state.lightingSaving ? "正在保存…" : "正在读取…")
+      : state.lightingError || (value?.mode === "fixed"
+        ? `每次启动使用「${value.fixed_name || "已保存的灯光"}」`
+        : "记住上次选择，包括手动关灯");
+    $("updateStartupLightingBtn").classList.toggle("hidden", value?.mode !== "fixed" || !!state.lightingError);
+    $("updateStartupLightingBtn").disabled = state.lightingBusy || !state.data?.connected || state.sceneApplying || state.modeApplying;
+    $("lightingRetryBtn").classList.toggle("hidden", !state.lightingError || state.lightingBusy);
+  }
+
+  async function refreshLightingSettings() {
+    if (state.lightingBusy) return;
+    const focused = document.activeElement;
+    state.lightingBusy = true;
+    renderLightingSettings();
+    try {
+      state.lightingSettings = await invoke("get_lighting_settings");
+      state.lightingError = null;
+    } catch (error) {
+      state.lightingSettings = null;
+      state.lightingError = String(error);
+    } finally {
+      state.lightingBusy = false;
+      renderLightingSettings();
+      if (focused?.id === "lightingRetryBtn" && !$("appearanceModal").classList.contains("hidden")) {
+        (state.lightingError ? $("lightingRetryBtn") : $("startupLightingSelect")).focus({ preventScroll: true });
+      }
+    }
+  }
+
+  async function saveStartupLighting(capture) {
+    if (state.lightingBusy || !state.lightingSettings) return;
+    const mode = $("startupLightingSelect").value;
+    const useCurrent = capture || (mode === "fixed" && !state.lightingSettings.has_fixed);
+    if (useCurrent && !state.data?.connected) {
+      renderLightingSettings();
+      showToast("连接灯控服务后，就能保存当前灯光");
+      return;
+    }
+    state.lightingBusy = true;
+    state.lightingSaving = true;
+    state.lightingError = null;
+    renderLightingSettings();
+    try {
+      if (useCurrent) await waitForModeIdle();
+      state.lightingSettings = useCurrent
+        ? await invoke("capture_startup_lighting", { name: ($("heroTitle").textContent || "当前灯光").slice(0, 40) })
+        : await invoke("set_startup_lighting", { mode });
+      showToast(state.lightingSettings.mode === "last" ? "启动时恢复上次灯光" : "启动灯光已固定，日常调整不会改变它");
+    } catch (error) {
+      try { state.lightingSettings = await invoke("get_lighting_settings"); } catch { state.lightingSettings = null; }
+      state.lightingError = String(error);
+    } finally {
+      state.lightingBusy = false;
+      state.lightingSaving = false;
+      renderLightingSettings();
+      if (!$("appearanceModal").classList.contains("hidden")) {
+        (state.lightingError ? $("lightingRetryBtn") : $("startupLightingSelect")).focus({ preventScroll: true });
       }
     }
   }
@@ -778,7 +853,7 @@
         button.setAttribute("aria-busy", String(applying));
       }
     });
-    ["targetSeg", "ramSeg", "blinkBtn", "masterSlider", "openModes", "openColor", "addSceneBtn", "saveDefaultBtn", "settingsBtn"]
+    ["targetSeg", "ramSeg", "blinkBtn", "masterSlider", "openModes", "openColor", "addSceneBtn", "settingsBtn"]
       .forEach((id) => { $(id).inert = !!pending; });
     document.querySelector(".dock").inert = !!pending;
   }
@@ -1666,6 +1741,9 @@
   function renderDock() {
     if (!state.data) return;
     const { sync, connected, error, controllers, prefs_error: prefsError } = state.data;
+    const saveError = sync.memory_error || sync.startup_error;
+    if (saveError && saveError !== state.memoryErrorShown) showToast(saveError);
+    state.memoryErrorShown = saveError || null;
     document.body.classList.toggle("is-display-off", sync.display_state === 0);
     $("retryConnectionBtn").classList.toggle("hidden", connected);
     const available = connected && controllers.length > 0;
@@ -1682,7 +1760,6 @@
     $("quickOffBtn").textContent = allOff || sync.turned_off_by_sync ? "恢复开灯" : "关灯";
     $("quickOffBtn").disabled = !available;
     $("addSceneBtn").disabled = !available;
-    $("saveDefaultBtn").disabled = !available;
     $("replacePresetBtn").disabled = !available;
     $("openColor").disabled = !available || !getActiveTargets().primary;
     $("blinkBtn").disabled = !available || !getActiveTargets().primary || state.blinking;
@@ -1699,11 +1776,11 @@
     $("connLabel").title = prefsError || error || "";
     $("connLabel").classList.toggle("hidden", connected && !prefsError);
 
-    $("savedTimeTag").textContent = sync.default_saved_time ? `开机默认已设置 ${sync.default_saved_time}` : "";
   }
 
   function renderAll() {
     renderAppearance();
+    renderLightingSettings();
     renderTargetSeg();
     renderDock();
     renderLightWindow();
@@ -1971,6 +2048,7 @@
     $("settingsBtn").addEventListener("click", () => {
       appearanceModal.classList.remove("hidden");
       refreshStartup();
+      refreshLightingSettings();
       requestAnimationFrame(() => ($("appearanceSelect").disabled ? $("closeAppearanceBtn") : $("appearanceSelect")).focus());
     });
     $("closeAppearanceBtn").addEventListener("click", closeAppearance);
@@ -2003,12 +2081,15 @@
     $("motionSwitch").addEventListener("click", () => setDisplayPreference({ previewMotion: state.data?.prefs?.preview_motion === false }));
     $("startupSwitch").addEventListener("click", toggleStartup);
     $("startupRetryBtn").addEventListener("click", refreshStartup);
+    $("startupLightingSelect").addEventListener("change", () => saveStartupLighting(false));
+    $("updateStartupLightingBtn").addEventListener("click", () => saveStartupLighting(true));
+    $("lightingRetryBtn").addEventListener("click", refreshLightingSettings);
     $("startupWindowsBtn").addEventListener("click", async () => {
       try { await invoke("open_startup_settings"); }
       catch (error) { showToast(String(error)); }
     });
     window.addEventListener("focus", () => {
-      if (!appearanceModal.classList.contains("hidden")) refreshStartup();
+      if (!appearanceModal.classList.contains("hidden")) { refreshStartup(); refreshLightingSettings(); }
     });
     $("openModes").addEventListener("click", () => {
       state.returnFocus = $("openModes");
@@ -2193,17 +2274,6 @@
         reportAction(state.data, "已发送撤销指令");
         if (actionChangedAny(state.data)) clearPreset();
         renderAll(true);
-      } catch (e) {
-        showToast(String(e));
-      }
-    });
-
-    $("saveDefaultBtn").addEventListener("click", async () => {
-      try {
-        await waitForModeIdle();
-        state.data = await invoke("save_default_now");
-        renderDock();
-        showToast("已将当前灯光设为开机默认");
       } catch (e) {
         showToast(String(e));
       }
@@ -2467,6 +2537,7 @@
         renderAll(true);
       });
       window.__TAURI__.event.listen("sync-error", (event) => showToast(String(event.payload)));
+      window.__TAURI__.event.listen("lighting-save-error", (event) => showToast(String(event.payload)));
       window.__TAURI__.event.listen("display-state-changed", (event) => document.body.classList.toggle("is-display-off", event.payload === 0));
     }
 

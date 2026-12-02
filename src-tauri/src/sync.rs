@@ -89,6 +89,9 @@ pub struct SyncStatusSummary {
     pub last_saved_time: Option<String>,
     pub default_saved_time: Option<String>,
     pub has_undo: bool,
+    pub memory_error: Option<String>,
+    pub startup_pending: bool,
+    pub startup_error: Option<String>,
 }
 
 static GATE: OnceLock<Mutex<()>> = OnceLock::new();
@@ -100,16 +103,23 @@ static WRITE_GEN: AtomicU64 = AtomicU64::new(0);
 static SAVE_WORKER_RUNNING: AtomicBool = AtomicBool::new(false);
 static STARTUP_RESTORE_PENDING: AtomicBool = AtomicBool::new(false);
 static STARTUP_RESTORE_READY: AtomicBool = AtomicBool::new(false);
+static STARTUP_ERROR: OnceLock<Mutex<Option<String>>> = OnceLock::new();
 pub static PAUSED: AtomicBool = AtomicBool::new(false);
 pub static LAST_DISPLAY_STATE: AtomicI32 = AtomicI32::new(-1);
 
 pub fn mark_startup_restore() {
+    set_startup_error(None);
     STARTUP_RESTORE_READY.store(false, Ordering::SeqCst);
     STARTUP_RESTORE_PENDING.store(true, Ordering::SeqCst);
 }
 
 pub fn cancel_startup_restore() {
     STARTUP_RESTORE_PENDING.store(false, Ordering::SeqCst);
+    set_startup_error(None);
+}
+
+pub fn set_startup_error(error: Option<String>) {
+    if let Ok(mut slot) = STARTUP_ERROR.get_or_init(|| Mutex::new(None)).lock() { *slot = error; }
 }
 
 pub fn startup_restore_pending() -> bool {
@@ -233,7 +243,7 @@ pub fn set_sync_paused(paused: bool) -> Result<(), String> {
 
 // Write beside the destination and replace only after the complete file has been
 // flushed. Existing user settings remain intact if serialization or writing fails.
-fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), String> {
+pub(crate) fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), String> {
     use windows::core::PCWSTR;
     use windows::Win32::Storage::FileSystem::{MoveFileExW, MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH};
 
@@ -352,13 +362,6 @@ fn load_snapshot_at(path: &Path) -> Option<Vec<SavedControllerState>> {
     serde_json::from_str::<Vec<SavedControllerState>>(&txt).ok()
 }
 
-fn select_startup_snapshot(
-    default: Option<Vec<SavedControllerState>>,
-    recent: Option<Vec<SavedControllerState>>,
-) -> Option<Vec<SavedControllerState>> {
-    default.filter(|items| !items.is_empty()).or_else(|| recent.filter(|items| !items.is_empty()))
-}
-
 pub fn snapshot_mtime_string() -> Option<String> {
     snapshot_mtime_at(&snapshot_path())
 }
@@ -401,6 +404,9 @@ pub fn get_sync_summary() -> SyncStatusSummary {
         last_saved_time: snapshot_mtime_string(),
         default_saved_time: snapshot_mtime_at(&default_snapshot_path()),
         has_undo,
+        memory_error: crate::lighting::save_error(),
+        startup_pending: startup_restore_pending(),
+        startup_error: STARTUP_ERROR.get_or_init(|| Mutex::new(None)).lock().ok().and_then(|v| v.clone()),
     }
 }
 
@@ -610,7 +616,8 @@ pub fn apply_saved_scene(
             });
         }
     }
-    if !dim_updates.is_empty() {
+    if !dim_updates.is_empty() && load_prefs_checked().map(|prefs|
+        dim_updates.iter().any(|(id, dim)| prefs.ram_dim.get(id) != Some(dim))).unwrap_or(true) {
         if let Err(error) = update_prefs(|prefs| {
             for (id, dim) in dim_updates { prefs.ram_dim.insert(id, dim); }
             Ok(())
@@ -621,6 +628,7 @@ pub fn apply_saved_scene(
     outcomes
 }
 
+#[cfg(test)]
 pub fn save_current_snapshot() -> Result<bool, String> {
     let _g = gate().lock().map_err(|e| e.to_string())?;
     if read_turned_off_state() {
@@ -647,7 +655,9 @@ pub fn schedule_debounced_save() {
         if SAVE_GEN.load(Ordering::SeqCst) != observed {
             continue;
         }
-        let _ = save_current_snapshot();
+        // User choices were captured under the SDK gate. Coalesce disk writes,
+        // without a later hardware read that could mistake automatic Off for intent.
+        if let Err(error) = crate::lighting::flush() { log_info(&error); }
         SAVE_WORKER_RUNNING.store(false, Ordering::SeqCst);
         if SAVE_GEN.load(Ordering::SeqCst) != observed
             && SAVE_WORKER_RUNNING.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_ok()
@@ -656,21 +666,6 @@ pub fn schedule_debounced_save() {
         }
         break;
     });
-}
-
-pub fn save_default_snapshot() -> Result<(), String> {
-    let _g = gate().lock().map_err(|e| e.to_string())?;
-    load_prefs_checked()?;
-    let mut client = OpenRgbClient::connect_with_retry(3, 400)?;
-    let controllers = client.get_controllers()?;
-    if controllers.is_empty() {
-        return Err("没有检测到可保存的灯光设备".into());
-    }
-    let saved: Vec<SavedControllerState> = controllers.iter().map(capture_state).collect();
-    let json = serde_json::to_string(&saved).map_err(|e| e.to_string())?;
-    atomic_write(&default_snapshot_path(), json.as_bytes())?;
-    log_info("Saved independent startup default");
-    Ok(())
 }
 
 pub fn push_undo_snapshot(controllers: &[ControllerInfo]) {
@@ -682,7 +677,9 @@ pub fn push_undo_snapshot(controllers: &[ControllerInfo]) {
 pub fn restore_on_startup() -> Result<bool, String> {
     thread::sleep(Duration::from_millis(1500));
     STARTUP_RESTORE_READY.store(true, Ordering::SeqCst);
-    restore_pending_startup()
+    let result = restore_pending_startup();
+    if let Err(error) = &result { set_startup_error(Some(format!("启动灯光未恢复：{error}"))); }
+    result
 }
 
 pub fn restore_pending_startup() -> Result<bool, String> {
@@ -692,28 +689,39 @@ pub fn restore_pending_startup() -> Result<bool, String> {
     let _g = gate().lock().map_err(|e| e.to_string())?;
     // Do not restore until Windows has actually reported that the display is
     // on or dimmed. The initial -1 means that its state is still unknown.
-    if !startup_restore_pending() || PAUSED.load(Ordering::SeqCst) || !matches!(LAST_DISPLAY_STATE.load(Ordering::SeqCst), 1 | 2) {
+    if !startup_restore_pending() || !matches!(LAST_DISPLAY_STATE.load(Ordering::SeqCst), 1 | 2) {
+        return Ok(false);
+    }
+    load_prefs_checked()?;
+    let policy = crate::lighting::startup()?;
+    let last = if policy.mode == crate::lighting::StartupMode::Last { crate::lighting::last_choice()? } else { None };
+    let fixed_policy = policy.mode == crate::lighting::StartupMode::Fixed;
+    let plan = crate::lighting::startup_plan(policy, last);
+    if matches!(plan, crate::lighting::StartupPlan::Keep) {
+        cancel_startup_restore();
         return Ok(false);
     }
     let mut client = OpenRgbClient::connect_with_retry(20, 500)?;
-    if !matches!(LAST_DISPLAY_STATE.load(Ordering::SeqCst), 1 | 2) {
+    if !startup_restore_pending() || !matches!(LAST_DISPLAY_STATE.load(Ordering::SeqCst), 1 | 2) {
         return Ok(false);
     }
     let controllers = client.get_controllers()?;
     if controllers.is_empty() {
         return Ok(false);
     }
-    // A deliberately chosen startup default is separate from the latest
-    // snapshot used to restore lights after the display turns on.
-    let saved = select_startup_snapshot(load_snapshot_at(&default_snapshot_path()), load_snapshot_from_disk());
-    let Some(saved) = saved.filter(|saved| !saved.is_empty()) else {
-        cancel_startup_restore();
-        return Ok(false);
+    let saved = match plan {
+        crate::lighting::StartupPlan::Off => controllers.iter().map(|c| { let mut s = capture_state(c); s.was_off = true; s }).collect(),
+        crate::lighting::StartupPlan::Scene(saved) => saved,
+        crate::lighting::StartupPlan::Keep => unreachable!(),
     };
     let results = apply_saved_scene(&mut client, &controllers, &saved);
     let all_ok = outcomes_succeeded(&results);
     if all_ok {
         write_turned_off_state(false)?;
+        if fixed_policy {
+            crate::lighting::remember(&client.get_controllers()?)?;
+            crate::lighting::flush()?;
+        }
         cancel_startup_restore();
     }
     Ok(all_ok)
@@ -730,6 +738,7 @@ pub fn turn_off_lights_detailed(force: bool) -> Result<Option<Vec<SceneRestoreOu
     if controllers.is_empty() {
         return Err("没有检测到可控制的灯光设备".into());
     }
+    if force { crate::lighting::remember_off(&controllers)?; }
     let any_lit = controllers.iter().any(|c| !c.is_off());
     if !any_lit && !force {
         log_info("TurnOff: all controllers already off; preserving prior restore state");
@@ -784,6 +793,7 @@ pub fn turn_off_lights(force: bool) -> Result<bool, String> {
 pub fn restore_lights_detailed(force: bool) -> Result<Option<Vec<SceneRestoreOutcome>>, String> {
     let _g = gate().lock().map_err(|e| e.to_string())?;
     let was_off = read_turned_off_state();
+    if !force && crate::lighting::manual_off()? { return Ok(None); }
     if !was_off && !force {
         log_info("Restore: skipped (was not turned off by us)");
         return Ok(None);
@@ -793,10 +803,17 @@ pub fn restore_lights_detailed(force: bool) -> Result<Option<Vec<SceneRestoreOut
     if controllers.is_empty() {
         return Err("没有检测到可恢复的灯光设备".into());
     }
-    let saved = load_snapshot_from_disk().filter(|saved| !saved.is_empty())
+    let saved = if force {
+        crate::lighting::last_choice()?.map(|m| m.controllers).or_else(load_snapshot_from_disk)
+    } else { load_snapshot_from_disk() };
+    let saved = saved.filter(|saved| !saved.is_empty())
         .ok_or_else(|| "尚无可恢复的关灯前状态".to_string())?;
     let mut results = apply_saved_scene(&mut client, &controllers, &saved);
     if outcomes_succeeded(&results) {
+        if force {
+            crate::lighting::remember(&client.get_controllers()?)?;
+            crate::lighting::flush()?;
+        }
         if let Err(error) = write_turned_off_state(false) {
             results.push(SceneRestoreOutcome { device_id: None, device_name: "软件设置".into(), applied: false, detail: error });
         }
@@ -817,7 +834,10 @@ pub fn undo_last_change_detailed() -> Result<Vec<SceneRestoreOutcome>, String> {
     let results = apply_saved_scene(&mut client, &controllers, &saved);
     if outcomes_succeeded(&results) {
         *undo_slot().lock().map_err(|e| e.to_string())? = None;
-        save_snapshot_to_disk(&client.get_controllers().unwrap_or(controllers));
+        let after = client.get_controllers()?;
+        crate::lighting::remember(&after)?;
+        crate::lighting::flush()?;
+        if after.iter().any(|c| !c.is_off()) { write_turned_off_state(false)?; }
     }
     Ok(results)
 }
@@ -1016,24 +1036,6 @@ mod tests {
             description: String::new(), version: String::new(), serial: String::new(),
             location: String::new(), active_mode: 0, modes: vec![], zones: vec![], colors: vec![],
         }
-    }
-
-    #[test]
-    fn startup_default_is_independent_from_recent_snapshot() {
-        let root = std::env::temp_dir().join(format!("openrgb-studio-snapshot-{}", std::process::id()));
-        fs::create_dir_all(&root).unwrap();
-        let default_path = root.join("default.json");
-        let recent_path = root.join("recent.json");
-        atomic_write(&default_path, serde_json::to_string(&vec![snapshot(1, "board", "Static")]).unwrap().as_bytes()).unwrap();
-        atomic_write(&recent_path, serde_json::to_string(&vec![snapshot(1, "board", "Wave 1")]).unwrap().as_bytes()).unwrap();
-        atomic_write(&recent_path, serde_json::to_string(&vec![snapshot(1, "board", "Breathing")]).unwrap().as_bytes()).unwrap();
-        let selected = select_startup_snapshot(load_snapshot_at(&default_path), load_snapshot_at(&recent_path)).unwrap();
-        assert_eq!(selected[0].mode_name, "Static");
-        assert_eq!(load_snapshot_at(&recent_path).unwrap()[0].mode_name, "Breathing");
-        assert_eq!(select_startup_snapshot(Some(vec![]), load_snapshot_at(&recent_path)).unwrap()[0].mode_name, "Breathing");
-        fs::remove_file(default_path).unwrap();
-        fs::remove_file(recent_path).unwrap();
-        fs::remove_dir(root).unwrap();
     }
 
     #[test]

@@ -1,4 +1,4 @@
-# Lunivra 1.0.0-beta.2 · Windows portable Beta
+# Lunivra 1.0.0-beta.3 · Windows portable Beta
 
 This is an unsigned Windows x64 Beta build, not a signed installer. The UI is currently in Simplified Chinese.
 
@@ -8,9 +8,9 @@ This is an unsigned Windows x64 Beta build, not a signed installer. The UI is cu
 
 In Settings, enable **登录时启动** to start silently in the tray when you sign in to Windows. It is off by default for new users and works independently of the OpenRGB connection. Keep the extracted application in a fixed location; after moving it, open Settings and enable startup again to update the path. If Windows has disabled the entry, follow **在 Windows 中管理** to re-enable it there.
 
-Login startup and default lighting are separate: the bookmark on the main screen saves the startup scene; it does not enable login startup. At login, Lunivra restores that scene (or the last saved on-state if no default exists), respecting display-off and paused synchronization. OpenRGB must already be running; its service is not installed or enabled by this switch.
+In **启动时灯光**, the default **恢复上次** remembers the last user choice, including manual Off. Choose **使用当前灯光** to capture a fixed setup; normal daily adjustments will not replace it. Fresh manual and login launches use the same rule. Opening an existing tray window does not apply it again. Display-linked Off is temporary and never overrides manual Off. Pausing display sync does not disable startup lighting.
 
-`Lunivra.exe --background` starts only the tray. `--startup` additionally requests the saved startup lighting restoration. No administrator permission is required to manage Lunivra's per-user startup entry.
+OpenRGB must run separately; the startup switch does not install its service. `--background` starts only the tray without applying lighting; `--startup` starts silently and applies the normal startup policy. Managing per-user login startup does not require administrator permission.
 
 Preferences and snapshots use `%LOCALAPPDATA%\OpenRGBDisplaySync`. Back up that directory before testing a build with your own saved scenes. The optional service-restart tray action requests elevation and targets a Windows service named `OpenRGB`.
 

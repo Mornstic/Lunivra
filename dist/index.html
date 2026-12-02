@@ -27,7 +27,7 @@
       <button type="button" class="settings-btn" id="settingsBtn" aria-label="设置" title="设置" aria-haspopup="dialog">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 17h14"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>
       </button>
-      <button type="button" class="close-btn" id="closeBtn" aria-label="关闭窗口">
+      <button type="button" class="close-btn" id="closeBtn" aria-label="关闭窗口，保留托盘运行" title="关闭窗口，继续在托盘运行">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 7.5l9 9M16.5 7.5l-9 9"/></svg>
       </button>
     </header>
@@ -115,7 +115,6 @@
           <span class="section-label">场景</span>
           <span class="scene-scope">整机</span>
           <button type="button" class="scene-library-link" id="allScenesBtn" aria-haspopup="dialog">全部</button>
-          <span class="saved-time num" id="savedTimeTag"></span>
           <button type="button" class="icon-key" id="addSceneBtn" aria-label="将当前灯光存为场景" title="将当前灯光存为场景">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           </button>
@@ -124,9 +123,6 @@
           </button>
           <button type="button" class="icon-key" id="sceneNextBtn" aria-label="查看更多场景" title="查看更多场景">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
-          </button>
-          <button type="button" class="icon-key" id="saveDefaultBtn" aria-label="设为开机默认" title="将当前灯光设为开机默认">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4z"/></svg>
           </button>
         </div>
         <div class="scene-row" id="presetGrid"></div>
@@ -312,8 +308,25 @@
         </div>
         <button type="button" class="rocker" id="startupSwitch" role="switch" aria-checked="false" aria-labelledby="startupLabel" aria-describedby="startupHelp" disabled><span class="rocker-knob"></span></button>
       </div>
+      <div class="appearance-motion lighting-preference" id="lightingPreference">
+        <div class="appearance-row">
+          <label for="startupLightingSelect">启动时灯光</label>
+          <div class="appearance-select-wrap">
+            <select id="startupLightingSelect" aria-describedby="startupLightingHelp" disabled>
+              <option value="last">恢复上次</option>
+              <option value="fixed">使用当前灯光</option>
+            </select>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg>
+          </div>
+        </div>
+        <span class="appearance-motion-detail" id="startupLightingHelp" role="status" aria-live="polite">正在读取…</span>
+        <div class="startup-actions">
+          <button type="button" class="settings-link hidden" id="updateStartupLightingBtn">更新为当前灯光</button>
+          <button type="button" class="settings-link hidden" id="lightingRetryBtn">重试</button>
+        </div>
+      </div>
       <div class="appearance-motion">
-        <div><span class="appearance-motion-title">随屏关灯</span><span class="appearance-motion-detail">熄屏时关闭，亮屏时恢复</span></div>
+        <div><span class="appearance-motion-title">随屏关灯</span><span class="appearance-motion-detail">熄屏时临时关闭，亮屏后恢复</span></div>
         <button type="button" class="rocker" id="autoSyncSettingsSwitch" role="switch" aria-checked="true" aria-label="随屏自动关灯"><span class="rocker-knob"></span></button>
       </div>
       <div class="appearance-motion">

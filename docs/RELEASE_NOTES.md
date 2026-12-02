@@ -1,54 +1,47 @@
-# Lunivra 1.0.0-beta.2
+# Lunivra 1.0.0-beta.3
 
-让机箱灯光，融入日常。Beta 2 把登录自启做进设置页，并统一本地部署的 Lunivra 名称。已有场景、颜色输出和设备校正保持原样。
+选好灯光，剩下的交给 Lunivra。Beta 3 将启动与日常灯光整理成一致的规则：默认记住上次选择，熄屏只临时关灯，主动关灯不会被自动亮屏覆盖。
 
-## 下载与开始
+## 这一版的交互
 
-1. 下载 `Lunivra-1.0.0-beta.2-windows-x64.zip` 并解压到固定目录，保留随附许可文件。
-2. 单独运行 OpenRGB，启用支持 **SDK v6** 的本机服务：`127.0.0.1:6742`。
-3. 运行 `Lunivra.exe`，选择一个场景。关闭窗口后程序留在托盘；退出请使用托盘菜单。
+- **默认记住上次。** 包括颜色、亮度、各设备状态和主动关灯，无需另点保存。
+- **启动设置更直接。** 设置中的“启动时灯光”可选“恢复上次”或固定使用当前灯光，替代主屏含义不直观的书签。只有固定灯光才显示更新入口；日常调色不会替换它。
+- **启动行为一致。** 从开始菜单启动与登录自启使用同一规则；从托盘重新打开窗口只打开界面。暂停随屏关灯不影响启动灯光。
+- **尊重主动关灯。** 随屏临时关灯与用户选择分开记录。选择“恢复上次”时，主动关灯会延续到下次启动；固定灯光则按明确选择在启动时覆盖。
+- **安静保存。** 连续调整合并写盘，正常退出和结束 Windows 会话时补写。保存失败会提示，无法读取的原文件保留；不增加后台设备轮询。
 
-Windows x64 和 WebView2 Runtime 为运行条件。便携包未签名，无需安装；不包含 OpenRGB、设备驱动或 Runtime。界面目前为简体中文。
+已有“开机默认灯效”会迁移为固定灯光。旧配置、灯效快照和设备校色保留，颜色转换未改动。旧版无法可靠区分主动关灯与自动关灯，因此不猜测历史原因；从本版开始明确记住。
 
-`SHA256SUMS.txt` 提供下载文件的校验值。源码另提供 `Lunivra-1.0.0-beta.2-source.zip`；程序包中的 `release.json` 记录构建版本与源码提交，内附逐文件校验清单。
+## 下载与升级
 
-## 这一版
+1. 下载 `Lunivra-1.0.0-beta.3-windows-x64.zip`，解压到固定目录，保留随附许可。
+2. 单独运行支持 SDK v6 的 OpenRGB 服务：`127.0.0.1:6742`，并准备 WebView2 Runtime。
+3. 退出旧版，再运行新 `Lunivra.exe`。需要登录自启时，到设置开启或更新启动路径。
 
-- **登录自启。** 设置 →“登录时启动”，登录后静默进入托盘；与主屏保存的开机默认灯效分开管理，新用户默认关闭。离线也能设置，无需管理员权限。
-- **真实系统状态。** 打开设置和返回窗口时读取 Windows 当前状态；识别程序位置变化、旧版启动项与系统禁用。保存失败可重试，被 Windows 禁用时提供系统管理入口，不绕过禁用决定，不增加后台轮询。
-- **统一部署。** 本地部署脚本使用 `Lunivra\Lunivra.exe` 和 Lunivra 开始菜单快捷方式，保留旧版备份、自启选择及原有数据。已下载的便携版需手动更新程序，仓库发布不会自动替换本机旧版本。
-- **场景与微调。** 精选氛围场景、自定义场景、整机与设备分组控制、接口命名和闪灯定位。
-- **统一外观。** 浅色、深色与跟随系统，玻璃控件和可关闭的动态机箱预览。
-- **随屏联动。** Windows 熄屏时保存并关灯，亮屏后恢复，支持暂停与撤销。
-- **颜色输出。** 目标 sRGB 与设备输出分开管理；场景和手动选色共用转换，各设备可分别配置响应参数。
-- **安静常驻。** 关闭窗口销毁 WebView 界面，托盘继续工作；后台不持续轮询设备。
+这是未签名的 Windows x64 便携 Beta，界面为简体中文。不会自动替换已下载的旧版本，不附带 OpenRGB、驱动或 Runtime。源码 ZIP、SHA-256 清单和二进制内的 `release.json` 对应同一提交。
 
-## 当前支持范围
+## 验证范围
 
-实测为 Windows 11、技嘉 Z890 GAMING X WIFI7 的灯光接口与两条 ENE DRAM。其他硬件取决于 OpenRGB 驱动和设备能力，欢迎提供兼容性反馈。界面中的机箱与转动是预览，不读取实际风扇 RPM。
+39 项普通 Rust 回归通过，2 项专用硬件测试默认跳过。另在隔离数据目录中运行实机生命周期检查，覆盖临时关灯恢复、主动关灯后亮屏与启动、暂停联动时的固定启动灯光，并恢复三台设备的原始状态。
 
-本机目视配色已按当前效果收敛，校色文件不随包分发，也不作为其他设备的默认值。显示器与灯具并不天然同色；参考转换和设备参数不等同于色度计标定。设备自己生成的彩虹、波浪模式不承诺逐色校正。
+10 项原生窗口检查覆盖真实设置、手动启动与登录参数、重新开窗、固定策略和原有数据保留；14 项界面状态检查覆盖离线、保存失败、重试、重复操作、无轮询与 360 × 640 窗口。浅色、深色设置已检查。
 
-## 验证与反馈
+没有实际重启 Windows 或让机器进入真实睡眠；启动测试使用真实进程和启动参数，电源状态切换另由受控事件路径验证。此前的长时间性能与颜色检查保持原有版本和范围，不视作本轮重新执行。
 
-本地 35 项 Rust 回归通过，2 项专用硬件测试按默认设置跳过。新增注册表测试覆盖启用、关闭、移动路径、旧项迁移、Windows 禁用和无关启动项保留。另有 9 项本机原生窗口检查，以及 8 项界面状态检查，覆盖真实开关读写、重新开窗、键盘操作、SDK 离线、失败恢复、系统状态刷新和窄窗口；浅色与深色设置已检查。原有配置、校色和灯效快照按文件哈希确认不变。
+## 已知边界
 
-此前另做了 12 组真实 SDK 颜色链路检查；本次不调整颜色。窗口循环、交互压力和 10 分钟性能记录另见仓库文档，不能当作本版全天或全硬件验证。未实际重启 Windows，系统登录时序仍需真实登录验证。
+当前实测 Windows 11、技嘉 Z890 GAMING X WIFI7 灯光接口和两条 ENE DRAM。其他硬件仍取决于 OpenRGB 驱动。固定启动灯光保存的是设备设置副本，不会跟随同名场景后续修改。
 
-遇到问题请在 Issues 中选择缺陷或硬件反馈模板，提供复现步骤、Windows/OpenRGB 版本与设备型号。公开日志前移除序列号、个人路径和敏感信息。
+程序未运行时，不负责恢复或随屏联动；开机进入 Windows 前的颜色由硬件决定。文件记忆不等于硬件掉电记忆。断电或进程崩溃可能丢失尚未写完的最近一次连续调整。设备专属校色不随包分发，也不作为通用默认值。
 
 ---
 
 ## English
 
-**A calmer way to light your PC.** Beta 2 adds an opt-in login-startup switch in Settings and consistent local deployment naming. Existing scenes, colour output and device calibration are unchanged.
+**Choose your light. Lunivra remembers.** Beta 3 separates the user's lighting choice from temporary display-off recovery. The default remembers the last lighting state, including explicit Off. Settings can alternatively capture fixed startup lighting; everyday adjustments do not replace it.
 
-Download the Windows ZIP, extract it, then run `Lunivra.exe`. Keep its bundled notices. OpenRGB SDK v6 on `127.0.0.1:6742` and WebView2 Runtime are required separately. This is an unsigned portable build; the UI is currently in Simplified Chinese.
+Fresh manual and login launches share this policy. Reopening a tray window leaves the current lighting alone. Pausing display sync does not disable startup lighting. Continuous adjustments coalesce disk writes, with a flush at normal exit and Windows session ending; no background device polling is added. Old explicit defaults migrate to fixed lighting, while legacy files and colour calibration remain intact.
 
-Use **登录时启动** in Settings to launch silently in the tray at Windows sign-in. Keep the executable in a fixed directory. The switch reads the system's state independently of the lighting server, recognizes moved and system-disabled entries, and provides retry or Windows Startup Apps actions. It does not override Windows disabling, enable startup for fresh users, or add background polling. The main-screen bookmark saves startup lighting separately. Existing portable builds require a manual update; publishing a release does not replace local files automatically.
+Thirty-nine ordinary Rust tests pass; two dedicated hardware tests remain skipped by default. Separate supervised hardware checks, ten native-window checks and fourteen UI-state checks cover restoration, manual Off, startup policy, offline recovery and layouts. Devices are returned to their original state. Actual Windows restart and physical sleep have not been performed.
 
-Thirty-five Rust regression tests pass, with two dedicated hardware tests skipped by default. Nine native-window checks and eight UI-state checks cover real startup writes, fresh-window persistence, keyboard access, offline SDK operation, recovery and narrow layouts. Existing preference, calibration and snapshot files retain their hashes. Login startup has isolated registry coverage; a real Windows restart has not been performed. Previously recorded performance and hardware results retain their original scope.
-
-The tested setup is Windows 11, Gigabyte Z890 GAMING X WIFI7 lighting interfaces and two ENE DRAM controllers. Other hardware remains unverified. Machine-specific colour profiles are not bundled or treated as universal defaults. The case animation is illustrative, not fan telemetry.
-
-Source and SHA-256 checksums accompany the release. The binary package includes dependency notices, a per-file checksum list and source-commit metadata. Report reproducible issues through the repository templates, with private details removed.
+Download the Windows ZIP, extract it to a fixed location, exit the old version and run `Lunivra.exe`. OpenRGB SDK v6 and WebView2 Runtime are required separately. This is an unsigned portable Windows x64 Beta with a Simplified Chinese UI. Source, checksums, notices and source-commit metadata accompany the release. Publishing does not automatically update an existing installation.

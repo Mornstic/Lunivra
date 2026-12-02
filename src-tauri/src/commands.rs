@@ -131,9 +131,13 @@ fn reported_outcomes(action: &str, outcomes: Vec<sync::SceneRestoreOutcome>) -> 
     }).collect())
 }
 
-fn record_successful_action(results: &mut Vec<DeviceActionResult>) {
+fn record_successful_action(client: &mut OpenRgbClient, results: &mut Vec<DeviceActionResult>) {
     if !results.iter().any(|result| result.applied) { return; }
     sync::cancel_startup_restore();
+    let remembered = client.get_controllers().and_then(|live| crate::lighting::remember(&live));
+    if let Err(error) = remembered {
+        results.push(DeviceActionResult { device_id: None, device_name: "灯光记忆".into(), applied: false, detail: error });
+    }
     if sync::read_turned_off_state() {
         if let Err(error) = sync::write_turned_off_state(false) {
             results.push(DeviceActionResult { device_id: None, device_name: "软件设置".into(), applied: false, detail: error });
@@ -523,6 +527,9 @@ pub fn build_studio_state() -> StudioStateDto {
 // The SDK gate still serialises device access across these background commands.
 #[tauri::command(async)]
 pub fn get_studio_state() -> StudioStateDto {
+    if sync::startup_restore_pending() && sync::startup_restore_ready() {
+        crate::power::request_reconcile();
+    }
     build_studio_state()
 }
 
@@ -652,6 +659,7 @@ pub fn apply_mode(req: ApplyModeRequest) -> Result<StudioStateDto, String> {
             return Err("请输入有效的六位颜色值".into());
         }
     }
+    sync::cancel_startup_restore();
     let prefs = sync::load_prefs();
     let mut ram_dim_updates = Vec::new();
 
@@ -830,6 +838,7 @@ pub fn apply_mode(req: ApplyModeRequest) -> Result<StudioStateDto, String> {
             results.push(DeviceActionResult { device_id: Some(ctrl.id), device_name: ctrl.name.clone(), applied: mode_ok && led_ok, detail });
             thread::sleep(Duration::from_millis(15));
         }
+        record_successful_action(client, &mut results);
         Ok(results)
     })?;
 
@@ -841,12 +850,12 @@ pub fn apply_mode(req: ApplyModeRequest) -> Result<StudioStateDto, String> {
             results.push(DeviceActionResult { device_id: None, device_name: "软件设置".into(), applied: false, detail: format!("保存设置失败: {error}") });
         }
     }
-    record_successful_action(&mut results);
     Ok(reported_state("mode", results))
 }
 
 #[tauri::command(async)]
 pub fn apply_preset(preset_id: String) -> Result<StudioStateDto, String> {
+    sync::cancel_startup_restore();
     let prefs = sync::load_prefs();
 
     if preset_id == "all_off" {
@@ -856,19 +865,19 @@ pub fn apply_preset(preset_id: String) -> Result<StudioStateDto, String> {
     }
 
     if let Some(custom) = prefs.custom_presets.iter().find(|p| p.id == preset_id) {
-        let outcomes = sync::with_sdk_gate(|client| {
+        let results = sync::with_sdk_gate(|client| {
             let live = client.get_controllers()?;
             if !live.is_empty() { sync::cancel_startup_restore(); }
             sync::push_undo_snapshot(&live);
-            Ok(sync::apply_saved_scene(client, &live, &custom.controllers))
-        })?;
-        let mut results: Vec<DeviceActionResult> = outcomes.into_iter().map(|outcome| DeviceActionResult {
+            let mut results: Vec<DeviceActionResult> = sync::apply_saved_scene(client, &live, &custom.controllers).into_iter().map(|outcome| DeviceActionResult {
             device_id: outcome.device_id,
             device_name: outcome.device_name,
             applied: outcome.applied,
             detail: outcome.detail,
-        }).collect();
-        record_successful_action(&mut results);
+            }).collect();
+            record_successful_action(client, &mut results);
+            Ok(results)
+        })?;
         return Ok(reported_state("scene", results));
     }
 
@@ -903,6 +912,7 @@ pub fn apply_preset(preset_id: String) -> Result<StudioStateDto, String> {
             thread::sleep(Duration::from_millis(20));
         }
         sync::log_info(&format!("ApplyPreset: {preset_id}"));
+        record_successful_action(client, &mut results);
         Ok((results, dim_updates))
     })?;
 
@@ -915,7 +925,6 @@ pub fn apply_preset(preset_id: String) -> Result<StudioStateDto, String> {
         }
     }
 
-    record_successful_action(&mut results);
     Ok(reported_state("scene", results))
 }
 
@@ -1066,12 +1075,6 @@ pub fn restore_now() -> Result<StudioStateDto, String> {
     let outcomes = sync::restore_lights_detailed(true)?.unwrap_or_default();
     if outcomes.iter().any(|outcome| outcome.applied) { sync::cancel_startup_restore(); }
     Ok(reported_outcomes("restore", outcomes))
-}
-
-#[tauri::command(async)]
-pub fn save_default_now() -> Result<StudioStateDto, String> {
-    sync::save_default_snapshot()?;
-    Ok(build_studio_state())
 }
 
 #[tauri::command(async)]
@@ -1449,6 +1452,58 @@ mod tests {
         backup_file.sync_all().expect("flush rollback evidence");
 
         let run = catch_unwind(AssertUnwindSafe(|| {
+            if std::env::var("STUDIO_HARDWARE_LIFECYCLE_ONLY").as_deref() == Ok("1") {
+                assert!(before.iter().any(|c| !c.is_off()), "start with a visible lighting state");
+                crate::lighting::remember(&before).unwrap();
+                crate::lighting::flush().unwrap();
+                crate::lighting::set_startup_lighting("last".into()).unwrap();
+                let assert_original = |client: &mut OpenRgbClient| {
+                    assert_eq!(fingerprint(&before), fingerprint(&client.get_controllers().unwrap()), "original lighting was not restored");
+                };
+                sync::turn_off_lights_detailed(false).unwrap();
+                assert!(!crate::lighting::manual_off().unwrap(), "automatic Off became user intent");
+                assert!(sync::restore_lights_detailed(false).unwrap().unwrap().iter().all(|v| v.applied));
+                assert_original(&mut client);
+                println!("lifecycle: automatic display Off restores the exact prior lighting");
+
+                turn_off_now().unwrap();
+                assert!(crate::lighting::manual_off().unwrap());
+                assert!(sync::restore_lights_detailed(false).unwrap().is_none());
+                assert!(client.get_controllers().unwrap().iter().all(ControllerInfo::is_off));
+                sync::PAUSED.store(true, Ordering::SeqCst);
+                sync::LAST_DISPLAY_STATE.store(1, Ordering::SeqCst);
+                sync::mark_startup_restore();
+                assert!(sync::restore_on_startup().unwrap());
+                assert!(client.get_controllers().unwrap().iter().all(ControllerInfo::is_off));
+                assert!(crate::lighting::manual_off().unwrap());
+                println!("lifecycle: manual Off survives display-on and startup while display sync is paused");
+
+                restore_now().unwrap();
+                assert!(!crate::lighting::manual_off().unwrap());
+                assert_original(&mut client);
+                crate::lighting::capture_startup_lighting("固定灯光验证".into()).unwrap();
+                let fixed = fs::read(sync::data_dir().join("startup_lighting.json")).unwrap();
+                turn_off_now().unwrap();
+                sync::mark_startup_restore();
+                assert!(sync::restore_on_startup().unwrap());
+                assert_original(&mut client);
+                assert!(!crate::lighting::manual_off().unwrap());
+                assert_eq!(fs::read(sync::data_dir().join("startup_lighting.json")).unwrap(),fixed);
+                println!("lifecycle: fixed startup overrides previous manual Off, independent of display-sync pause");
+
+                crate::lighting::set_startup_lighting("last".into()).unwrap();
+                crate::lighting::remember(&before).unwrap();
+                crate::lighting::flush().unwrap();
+                sync::PAUSED.store(false, Ordering::SeqCst);
+                sync::mark_startup_restore();
+                sync::LAST_DISPLAY_STATE.store(0, Ordering::SeqCst);
+                assert!(!sync::restore_on_startup().unwrap());
+                sync::LAST_DISPLAY_STATE.store(1, Ordering::SeqCst);
+                assert!(sync::restore_pending_startup().unwrap());
+                assert_original(&mut client);
+                println!("lifecycle: last-state startup waits for the display and restores unchanged raw output");
+                return;
+            }
             if std::env::var("STUDIO_HARDWARE_COLOR_PRESERVE_ONLY").as_deref() == Ok("1") {
                 let boards: Vec<_> = before.iter().filter(|controller| is_board_controller(controller)).map(|controller| controller.id).collect();
                 let rams: Vec<_> = before.iter().filter(|controller| is_ram_controller(controller)).map(|controller| controller.id).collect();
@@ -1551,7 +1606,7 @@ mod tests {
                 let first = apply_preset("moonlight".into()).expect("prepare startup default");
                 assert!(first.action_report.as_ref().unwrap().results.iter().all(|result| result.applied));
                 let default_state = client.get_controllers().expect("read startup default");
-                save_default_now().expect("save startup default");
+                crate::lighting::capture_startup_lighting("启动灯光验证".into()).expect("save startup default");
                 let changed = apply_preset("amber_warm".into()).expect("prepare recent state");
                 assert!(changed.action_report.as_ref().unwrap().results.iter().all(|result| result.applied));
                 assert!(sync::save_current_snapshot().expect("save recent state"));

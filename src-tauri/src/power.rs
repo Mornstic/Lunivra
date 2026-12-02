@@ -28,6 +28,18 @@ static SYNC_GENERATION: AtomicU64 = AtomicU64::new(0);
 static SYNC_WORKER_RUNNING: AtomicBool = AtomicBool::new(false);
 static SUSPENDED: AtomicBool = AtomicBool::new(false);
 
+#[derive(Debug, PartialEq)]
+enum PowerAction { None, Startup, Off, Resume }
+fn planned_action(paused: bool, suspended: bool, display: i32, pending: bool, ready: bool) -> PowerAction {
+    if !suspended && matches!(display,1|2) && pending {
+        return if ready { PowerAction::Startup } else { PowerAction::None };
+    }
+    if paused { return PowerAction::None; }
+    if suspended || display == 0 { PowerAction::Off }
+    else if matches!(display,1|2) { PowerAction::Resume }
+    else { PowerAction::None }
+}
+
 pub fn start_power_watcher<F, G, H>(on_sync_changed: F, on_appearance_changed: G, on_display_changed: H)
 where
     F: Fn() + Send + Sync + 'static,
@@ -119,21 +131,22 @@ pub fn request_reconcile() {
         return;
     }
     thread::spawn(|| run_reconciliation_loop(&SYNC_GENERATION, &SYNC_WORKER_RUNNING, || {
-        if sync::PAUSED.load(Ordering::SeqCst) { return; }
         let display = sync::LAST_DISPLAY_STATE.load(Ordering::SeqCst);
-        // Startup restores after its short readiness delay. Do not report that
-        // deliberate wait as an incomplete power-sync operation.
-        if !SUSPENDED.load(Ordering::SeqCst) && matches!(display, 1 | 2) && sync::startup_restore_pending() && !sync::startup_restore_ready() { return; }
-        let result = if SUSPENDED.load(Ordering::SeqCst) || display == 0 {
-            Some(sync::turn_off_lights(false))
-        } else if display == 1 || display == 2 {
-            Some(if sync::startup_restore_pending() { sync::restore_pending_startup() } else { sync::restore_lights(false) })
-        } else { None };
+        let result = match planned_action(sync::PAUSED.load(Ordering::SeqCst), SUSPENDED.load(Ordering::SeqCst),
+            display, sync::startup_restore_pending(), sync::startup_restore_ready()) {
+            PowerAction::Startup => Some(sync::restore_pending_startup()),
+            PowerAction::Off => Some(sync::turn_off_lights(false)),
+            PowerAction::Resume => Some(sync::restore_lights(false)),
+            PowerAction::None => None,
+        };
         if let Some(result) = result {
             match result {
                 Ok(true) => {},
                 Ok(false) => sync::log_info("Power sync was incomplete; saved state retained"),
-                Err(error) => sync::log_info(&format!("Power sync failed: {error}")),
+                Err(error) => {
+                    if sync::startup_restore_pending() { sync::set_startup_error(Some(format!("启动灯光未恢复：{error}"))); }
+                    sync::log_info(&format!("Power sync failed: {error}"));
+                },
             }
             notify_ui();
         }
@@ -192,9 +205,9 @@ unsafe extern "system" fn wnd_proc(
         WM_QUERYENDSESSION | WM_ENDSESSION => {
             if msg == WM_QUERYENDSESSION || wparam.0 != 0 {
                 sync::log_info("Event: Windows SessionEnding");
-                if !sync::PAUSED.load(Ordering::Relaxed) && !sync::read_turned_off_state() {
-                    let _ = sync::save_current_snapshot();
-                }
+                // Flush the last acknowledged user choice, even while sync is
+                // paused. Never capture a temporary black frame at shutdown.
+                if let Err(error) = crate::lighting::flush() { sync::log_info(&error); }
             }
             DefWindowProcW(hwnd, msg, wparam, lparam)
         }
@@ -205,6 +218,18 @@ unsafe extern "system" fn wnd_proc(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn display_pause_never_disables_startup_policy() {
+        assert_eq!(planned_action(true,false,1,true,true),PowerAction::Startup);
+        assert_eq!(planned_action(true,false,1,false,true),PowerAction::None);
+        assert_eq!(planned_action(true,false,0,true,true),PowerAction::None);
+        assert_eq!(planned_action(false,false,1,true,false),PowerAction::None);
+        assert_eq!(planned_action(false,false,-1,true,true),PowerAction::None);
+        assert_eq!(planned_action(false,true,1,true,true),PowerAction::Off);
+        assert_eq!(planned_action(false,false,0,false,true),PowerAction::Off);
+        assert_eq!(planned_action(false,false,1,false,true),PowerAction::Resume);
+    }
 
     #[test]
     fn display_transition_during_work_is_reconciled_again() {
