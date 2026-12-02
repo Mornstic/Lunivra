@@ -25,7 +25,9 @@ jobs:
         run: |
           node --check dist/app.js
           node --check dist/glass-optics.js
+          node --check dist/select-menu.js
           node tools/test_scene_memory.js
+          node tools/test_select_menu.js
       - name: Validate dependency license collection
         shell: pwsh
         run: |

@@ -15,7 +15,7 @@
   function init() {
     const control = document.getElementById("targetSeg");
     const panels = [...document.querySelectorAll(".modal-box")];
-    if (!control || !window.CSS?.supports("backdrop-filter", "url(#studio-glass-optics)")) return;
+    if (!control || !window.CSS?.supports("backdrop-filter", "url(#studio-panel-optics)")) return;
     const blockers = ["(prefers-reduced-transparency: reduce)", "(prefers-contrast: more)", "(forced-colors: active)"]
       .map((query) => window.matchMedia(query));
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -51,17 +51,9 @@
     panelFilter.querySelector('feGaussianBlur[in="SourceGraphic"]').setAttribute("stdDeviation", "9");
     panelFilter.querySelectorAll("feDisplacementMap").forEach((node,index) => node.setAttribute("scale", [-14,-14.3,-14.6][index]));
     const panelMap = panelFilter.querySelector("feImage");
-    // The selector sits over moving fans. A single displacement preserves its
-    // optical surface without re-compositing three colour channels every frame.
-    // Contextual panels keep RGB optics; opening them pauses the scene below.
-    filter.setAttribute("x", "0%");
-    filter.setAttribute("y", "0%");
-    filter.setAttribute("width", "100%");
-    filter.setAttribute("height", "100%");
-    [...filter.children].forEach((node) => {
-      if (node !== mapImage && !["source", "d0"].includes(node.getAttribute("result"))) node.remove();
-    });
-    defs.append(filter, panelFilter);
+    // Reading panels retain RGB optics; the moving device selector uses a
+    // quiet native blur so background edges cannot turn into arrow-like shapes.
+    defs.append(panelFilter);
     svg.append(defs);
     document.body.append(svg);
 
@@ -69,12 +61,12 @@
     const mapUrl = "assets/vendor/rdev-displacement.jpg";
     let loaded = false, pointerFrame = 0, pointerX = 25;
     const refresh = () => {
-      [control,...panels].forEach((surface) => {
+      panels.forEach((surface) => {
         if (loaded && !blockers.some((query) => query.matches)) surface.dataset.optics = "ready";
         else delete surface.dataset.optics;
       });
     };
-    image.onload = () => { loaded = true; mapImage.setAttribute("href", mapUrl); panelMap.setAttribute("href", mapUrl); refresh(); };
+    image.onload = () => { loaded = true; panelMap.setAttribute("href", mapUrl); refresh(); };
     image.onerror = () => { loaded = false; refresh(); };
     image.src = mapUrl;
     blockers.forEach((query) => query.addEventListener("change", refresh));

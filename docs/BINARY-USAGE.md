@@ -1,4 +1,4 @@
-# Lunivra 1.0.0-beta.4 · Windows portable Beta
+# Lunivra 1.0.0-beta.5 · Windows portable Beta
 
 This is an unsigned Windows x64 Beta build, not a signed installer. The UI is currently in Simplified Chinese.
 

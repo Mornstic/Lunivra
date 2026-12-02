@@ -69,7 +69,7 @@ mod appearance_tests {
     fn packaged_frontend_contains_current_assets_without_mock_pages() {
         let context: tauri::Context<tauri::Wry> = tauri::generate_context!();
         let assets = context.assets();
-        for path in ["index.html", "styles.css", "editor.css", "glass-optics.js", "assets/case-neutral.webp", "assets/scene-atlas.webp", "assets/fonts/LunivraUI-SC.woff2", "assets/fonts/OFL-NotoSansSC.txt", "assets/vendor/rdev-displacement.jpg", "assets/vendor/liquid-glass-react-MIT.txt", "assets/vendor/lucide-LICENSE.txt"] {
+        for path in ["index.html", "styles.css", "editor.css", "glass-optics.js", "select-menu.js", "assets/case-neutral.webp", "assets/scene-atlas.webp", "assets/fonts/LunivraUI-SC.woff2", "assets/fonts/OFL-NotoSansSC.txt", "assets/vendor/rdev-displacement.jpg", "assets/vendor/liquid-glass-react-MIT.txt", "assets/vendor/lucide-LICENSE.txt"] {
             assert!(assets.get(&path.into()).is_some(), "missing packaged asset: {path}");
         }
         let app = assets.get(&"app.js".into()).expect("packaged app.js");

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0-beta.5
+
+- Unify both settings dropdowns with one accessible combobox component, matching light/dark surfaces, checkmarks and keyboard focus. Add browser coverage for keyboard selection, pointer selection, cancellation, disabled state and viewport placement.
+- Remove device-selector displacement that turned background case edges into arrow-like shapes. Keep a stable native blur and move the selector slightly clear of the case illustration. Reduce its filter work without changing lighting output.
+
 ## 1.0.0-beta.4
 
 - Keep scene memory during startup restoration. Confirm the selected scene only after device readback settles; a confirmed mismatch still clears it. Add a JavaScript regression to Windows CI.

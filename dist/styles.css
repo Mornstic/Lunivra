@@ -1651,7 +1651,7 @@ body.is-inactive .scene-progress::after, body.is-display-off .scene-progress::af
   box-shadow: inset 0 1px 1px rgba(255,255,255,.95), inset 0 -1px 1px rgba(255,255,255,.34), 0 7px 22px rgba(48,57,70,.18);
   backdrop-filter: blur(12px) saturate(1.3);
 }
-.hero-seg[data-optics="ready"] { backdrop-filter: url(#studio-glass-optics); }
+
 .hero-seg::before {
   background: linear-gradient(165deg,rgba(255,255,255,.80),rgba(230,238,246,.58));
   box-shadow: inset 0 1px 1px rgba(255,255,255,.65), 0 2px 6px rgba(42,58,74,.15);
@@ -1703,7 +1703,7 @@ body.is-inactive .scene-progress::after, body.is-display-off .scene-progress::af
   background:rgba(34,40,50,.72); border-color:rgba(230,241,251,.21) rgba(230,241,251,.09) rgba(230,241,251,.05) rgba(230,241,251,.12);
   box-shadow:0 24px 60px rgba(0,0,0,.34), inset 0 1px rgba(255,255,255,.19);
 }
-body:has(.modal-backdrop:not(.hidden)) .hero-seg[data-optics="ready"] { backdrop-filter:none; }
+body:has(.modal-backdrop:not(.hidden)) .hero-seg { backdrop-filter:none; }
 
 @media (prefers-reduced-transparency: reduce) {
 .hero-seg, .hero-seg[data-optics="ready"], .blink-btn, .modal-box { backdrop-filter: none; }
@@ -1731,3 +1731,28 @@ body:has(.modal-backdrop:not(.hidden)) .hero-seg[data-optics="ready"] { backdrop
 .lighting-preference .appearance-row { min-height: 33px; gap: 12px; }
 .lighting-preference[data-error="true"] .appearance-motion-detail { color: var(--danger); }
 #startupLightingSelect { min-width: 132px; max-width: 170px; }
+
+/* Shared select surfaces: closed control and expanded menu use the same tokens. */
+.setting-select-model { display: none !important; }
+.has-styled-select > svg { display: none; }
+.setting-select { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-width: 124px; height: 33px; padding: 0 10px 0 12px; border: 1px solid var(--hair); border-radius: 9px; background: rgba(255,255,255,.48); color: var(--ink); font-family: var(--font-sans); font-size: 12.5px; font-weight: 450; line-height: 1.4; cursor: pointer; transition: background 140ms, border-color 140ms; }
+.setting-select:hover { background: rgba(255,255,255,.72); border-color: rgba(110,126,144,.34); }
+.setting-select:focus-visible { outline: 2px solid #738ca7; outline-offset: 2px; }
+.setting-select:disabled { opacity: .5; cursor: default; }
+.setting-select > svg { flex: 0 0 17px; width: 17px; height: 17px; fill: none; stroke: var(--ink-dim); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transition: transform 140ms; }
+.setting-select[aria-expanded="true"] > svg { transform: rotate(180deg); }
+#startupLightingSelectControl { min-width: 132px; }
+.setting-menu { position: fixed; z-index: 220; box-sizing: border-box; display: grid; gap: 2px; max-height: min(240px, calc(100vh - 24px)); overflow-y: auto; padding: 5px; border: 1px solid var(--hair); border-radius: 12px; background: var(--surface); color: var(--ink); box-shadow: 0 8px 28px rgba(34,41,49,.16), inset 0 1px rgba(255,255,255,.7); font-family: var(--font-sans); font-size: 12.5px; font-weight: 450; line-height: 1.4; animation: settingMenuIn 120ms ease-out; }
+.setting-menu[hidden] { display: none; }
+.setting-menu-option { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 34px; padding: 0 8px 0 9px; border-radius: 7px; white-space: nowrap; cursor: pointer; }
+.setting-menu-option.is-active { background: rgba(var(--chrome-rgb), .12); }
+.setting-menu-option[aria-disabled="true"] { opacity: .4; cursor: default; }
+.setting-menu-option > svg { flex: 0 0 16px; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.setting-menu-option[aria-selected="true"] > svg { opacity: 1; }
+:root[data-theme="dark"] .setting-select { background: rgba(255,255,255,.055); }
+:root[data-theme="dark"] .setting-select:hover { background: rgba(255,255,255,.095); border-color: rgba(220,231,243,.24); }
+:root[data-theme="dark"] .setting-menu { background: #2b2f37; box-shadow: 0 10px 30px rgba(0,0,0,.3), inset 0 1px rgba(255,255,255,.08); }
+.hero-seg { bottom: 7px; }
+@keyframes settingMenuIn { from { opacity: 0; transform: translateY(-2px) scale(.985); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .setting-menu { animation: none; } .setting-select, .setting-select > svg { transition: none; } }
+@media (forced-colors: active) { .setting-select, .setting-menu { background: Canvas; color: CanvasText; border: 1px solid ButtonText; box-shadow: none; } .setting-select > svg { stroke: currentColor; } .setting-menu-option.is-active { background: Highlight; color: HighlightText; } .hero-seg { backdrop-filter: none; } }

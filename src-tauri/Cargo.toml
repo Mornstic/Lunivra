@@ -1,6 +1,6 @@
 [package]
 name = "openrgb-studio"
-version = "1.0.0-beta.4"
+version = "1.0.0-beta.5"
 license = "MIT"
 description = "A Windows lighting companion for OpenRGB SDK"
 edition = "2021"

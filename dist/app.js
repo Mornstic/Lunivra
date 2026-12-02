@@ -67,6 +67,7 @@
   }
 
   const $ = (id) => document.getElementById(id);
+  const focusSetting = (id) => window.LunivraSelect ? window.LunivraSelect.focus(id) : $(id)?.focus({ preventScroll: true });
   const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
 
   function renderAppearance() {
@@ -80,6 +81,7 @@
     $("appearanceSelect").setAttribute("aria-busy", String(state.settingsInFlight));
     $("motionSwitch").setAttribute("aria-checked", String(prefs.preview_motion !== false));
     $("motionSwitch").disabled = !state.data || !!state.data.prefs_error || state.settingsInFlight;
+    window.LunivraSelect?.sync($("appearanceSelect"));
   }
 
   function showToast(msg) {
@@ -169,6 +171,7 @@
     $("updateStartupLightingBtn").classList.toggle("hidden", value?.mode !== "fixed" || !!state.lightingError);
     $("updateStartupLightingBtn").disabled = state.lightingBusy || !state.data?.connected || state.sceneApplying || state.modeApplying;
     $("lightingRetryBtn").classList.toggle("hidden", !state.lightingError || state.lightingBusy);
+    window.LunivraSelect?.sync(select);
   }
 
   async function refreshLightingSettings() {
@@ -186,7 +189,7 @@
       state.lightingBusy = false;
       renderLightingSettings();
       if (focused?.id === "lightingRetryBtn" && !$("appearanceModal").classList.contains("hidden")) {
-        (state.lightingError ? $("lightingRetryBtn") : $("startupLightingSelect")).focus({ preventScroll: true });
+        focusSetting(state.lightingError ? "lightingRetryBtn" : "startupLightingSelect");
       }
     }
   }
@@ -218,7 +221,7 @@
       state.lightingSaving = false;
       renderLightingSettings();
       if (!$("appearanceModal").classList.contains("hidden")) {
-        (state.lightingError ? $("lightingRetryBtn") : $("startupLightingSelect")).focus({ preventScroll: true });
+        focusSetting(state.lightingError ? "lightingRetryBtn" : "startupLightingSelect");
       }
     }
   }
@@ -2043,6 +2046,7 @@
     });
     const appearanceModal = $("appearanceModal");
     const closeAppearance = () => {
+      window.LunivraSelect?.close();
       appearanceModal.classList.add("hidden");
       $("settingsBtn").focus({ preventScroll: true });
     };
@@ -2050,7 +2054,7 @@
       appearanceModal.classList.remove("hidden");
       refreshStartup();
       refreshLightingSettings();
-      requestAnimationFrame(() => ($("appearanceSelect").disabled ? $("closeAppearanceBtn") : $("appearanceSelect")).focus());
+      requestAnimationFrame(() => focusSetting($("appearanceSelect").disabled ? "closeAppearanceBtn" : "appearanceSelect"));
     });
     $("closeAppearanceBtn").addEventListener("click", closeAppearance);
     appearanceModal.addEventListener("pointerdown", (event) => { if (event.target === appearanceModal) closeAppearance(); });
