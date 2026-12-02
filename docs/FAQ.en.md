@@ -1,6 +1,6 @@
 # Frequently asked questions
 
-[Home](../README.en.md) · [简体中文](FAQ.md)
+[Home](https://github.com/Mornstic/Lunivra/blob/main/README.en.md) · [简体中文](FAQ.md)
 
 ## What is the recommended setup?
 

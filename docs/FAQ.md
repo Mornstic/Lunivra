@@ -1,6 +1,6 @@
 # 使用问答
 
-[返回首页](../README.md) · [English](FAQ.en.md)
+[返回首页](https://github.com/Mornstic/Lunivra#readme) · [English](FAQ.en.md)
 
 ## 推荐怎么设置？
 
