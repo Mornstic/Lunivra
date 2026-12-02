@@ -2,6 +2,7 @@
 
 ## 1.0.0-beta.6
 
+- Back up and hand off OpenRGB boot/resume/suspend profile triggers through the SDK, restoring owned flags on disable and preserving externally edited scene choices. Bound startup retries without a read/write feedback loop.
 - Replace UI login startup with optional Windows service recovery. A LocalService process owns startup lighting and display sync; the UI sends authenticated loopback requests to that same engine.
 - Install, update, repair and disable the service through Settings with Windows elevation. Remove owned legacy login entries only after a healthy service is confirmed; hand current data back when disabled.
 - Separate SDK availability from service setup success. Add explicit service status, recovery actions and isolated UI/IPC regressions.

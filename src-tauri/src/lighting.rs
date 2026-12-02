@@ -263,7 +263,7 @@ pub fn last_choice() -> Result<Option<RememberedLighting>, String> {
 
 pub enum StartupPlan {
     Keep,
-    Off,
+    Off(Vec<SavedControllerState>),
     Scene(Vec<SavedControllerState>),
 }
 pub fn startup_plan(policy: StartupLighting, last: Option<RememberedLighting>) -> StartupPlan {
@@ -274,7 +274,7 @@ pub fn startup_plan(policy: StartupLighting, last: Option<RememberedLighting>) -
             .map(StartupPlan::Scene)
             .unwrap_or(StartupPlan::Keep),
         StartupMode::Last => match last {
-            Some(m) if m.manual_off => StartupPlan::Off,
+            Some(m) if m.manual_off => StartupPlan::Off(m.controllers),
             Some(m) if !m.controllers.is_empty() => StartupPlan::Scene(m.controllers),
             _ => StartupPlan::Keep,
         },
@@ -323,10 +323,10 @@ mod tests {
             manual_off: true,
             controllers: vec![saved()],
         };
-        assert!(matches!(
-            startup_plan(policy.clone(), Some(off.clone())),
-            StartupPlan::Off
-        ));
+        match startup_plan(policy.clone(), Some(off.clone())) {
+            StartupPlan::Off(targets) => assert_eq!(targets.len(), 1, "Off must retain expected devices while SDK enumeration is partial"),
+            _ => panic!("manual Off was lost"),
+        }
         policy.mode = StartupMode::Fixed;
         assert!(matches!(
             startup_plan(policy, Some(off)),

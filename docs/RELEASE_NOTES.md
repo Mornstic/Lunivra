@@ -16,7 +16,7 @@
 
 外观和启动灯光使用同一套下拉菜单，统一浅色、深色、圆角、选中勾号和焦点状态，支持方向键、Enter、空格与 Esc。控制范围上方由玻璃折射形成的假三角形已清除，该区域改用稳定模糊，减少滤镜运算。
 
-颜色输出和现有校准保持不变。
+启用后台会备份并关闭 OpenRGB 的开机、唤醒与休眠自动加载，避免旧配置覆盖；关闭后台时还原，原场景文件保留。颜色输出和现有校准保持不变。
 
 ## 下载与升级
 
@@ -28,7 +28,7 @@
 
 ## 已验证与边界
 
-- 隔离 Rust 测试：41 项通过，2 项硬件测试默认跳过。
+- 隔离 Rust 测试：43 项通过，2 项硬件测试默认跳过。
 - 菜单浏览器回归：17 项；服务设置回归：15 项，包括保存失败、实际状态读回、服务停止、修复、版本更新、窄窗口与无空闲轮询。
 - 本机 Windows 11：安装自动启动的 LocalService 服务，确认系统会话运行且没有界面子进程；关闭客户端后仍可控灯。
 - 实际检查了配置迁移、关闭后交回、重新启用、服务重启后保持手动关灯，以及恢复原有三台设备灯光；校准文件校验值一致。真实 IPC 拒绝错误凭据和未知命令。
@@ -43,7 +43,7 @@
 
 Beta 6 replaces UI login startup with optional system-service recovery. Enable **开机恢复灯光** in Settings and accept the Windows administrator prompt. The low-privilege service owns startup recovery and display-linked Off; closing the managed UI exits its process while lighting continues. A successful setup removes owned legacy Lunivra login entries. Settings provides repair and backend-update actions, and disabling recovery hands the latest configuration back to the user directory.
 
-The default policy remembers the last lighting choice, including manual Off. A fixed startup capture stays independent of daily adjustments. Display Off remains temporary. Shared styled dropdowns and the device-selector glass fix are included; colour conversion and existing calibration are retained.
+The default policy remembers the last lighting choice, including manual Off. A fixed startup capture stays independent of daily adjustments. Display Off remains temporary. The three conflicting OpenRGB automatic profile triggers are backed up and handed off through its SDK, with restoration on disable. Shared styled dropdowns and the device-selector glass fix are included; colour conversion and existing calibration are retained.
 
 Download the unsigned Windows x64 portable ZIP. OpenRGB SDK v6 and WebView2 Runtime are separate dependencies; boot recovery additionally needs the existing `OpenRGB` Windows service. The UI is in Simplified Chinese. Source, binary, provenance and checksums refer to the same commit.
 

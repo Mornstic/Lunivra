@@ -10,7 +10,7 @@ In Settings, enable **开机恢复灯光** and accept the Windows administrator 
 
 If the service stops, Settings offers **重试**. After updating the client, **更新后台服务** requests authorization to update the protected service executable. Disabling recovery stops the service and hands current configuration back to the user directory. It does not reset the lights.
 
-This feature runs after Windows services become available. It does not write hardware Flash or control the early power-on lighting before Windows. OpenRGB remains a separate dependency; Lunivra does not install or reconfigure its driver service.
+This feature runs after Windows services become available. It does not write hardware Flash or control the early power-on lighting before Windows. OpenRGB remains a separate dependency; Lunivra does not install or reconfigure the driver service itself. It backs up and disables OpenRGB's three conflicting automatic profile triggers (boot/resume/suspend) through the official SDK, and restores them when recovery is disabled. Scene files and names remain intact. Setup requires the SDK to be online for this handoff.
 
 ## Data and distribution
 

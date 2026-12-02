@@ -721,7 +721,14 @@ pub fn restore_pending_startup() -> Result<bool, String> {
         return Ok(false);
     }
     let saved = match plan {
-        crate::lighting::StartupPlan::Off => controllers.iter().map(|c| { let mut s = capture_state(c); s.was_off = true; s }).collect(),
+        crate::lighting::StartupPlan::Off(mut expected) => {
+            // Retain missing remembered devices so partial enumeration cannot
+            // prematurely finish Off restoration before the motherboard appears.
+            let matched: HashSet<u32> = match_controllers(&controllers, &expected).iter().map(|(c,_)|c.id).collect();
+            expected.extend(controllers.iter().filter(|c|!matched.contains(&c.id)).map(capture_state));
+            for saved in &mut expected { saved.was_off = true; }
+            expected
+        },
         crate::lighting::StartupPlan::Scene(saved) => saved,
         crate::lighting::StartupPlan::Keep => unreachable!(),
     };

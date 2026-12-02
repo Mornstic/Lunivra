@@ -7,6 +7,7 @@ mod openrgb;
 mod power;
 mod startup;
 mod service;
+mod driver;
 mod sync;
 
 use std::sync::atomic::Ordering;

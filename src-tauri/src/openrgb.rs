@@ -163,6 +163,29 @@ impl OpenRgbClient {
         Ok(out)
     }
 
+    pub fn profile_automation(&mut self) -> Result<serde_json::Value, String> {
+        self.send_packet(0, 250, b"ProfileManager\0")?;
+        let (status, packets) = self.wait_ack(250)?;
+        let packet = packets.iter().rev().find(|p| p.pkt_id == 250)
+            .filter(|_| status == 0).ok_or("OpenRGB 不支持自动灯光交接")?;
+        let bytes = packet.data.strip_suffix(&[0]).unwrap_or(&packet.data);
+        serde_json::from_slice(bytes).map_err(|_| "OpenRGB 自动灯光配置无效".into())
+    }
+
+    pub fn modify_profile_automation(&mut self, patch: &serde_json::Value) -> Result<(), String> {
+        let mut bytes = serde_json::to_vec(&serde_json::json!({"ProfileManager": patch})).map_err(|e| e.to_string())?;
+        bytes.push(0);
+        self.send_packet(0, 252, &bytes)?;
+        if self.wait_ack(252)?.0 != 0 { return Err("OpenRGB 拒绝自动灯光交接".into()); }
+        self.send_packet(0, 254, &[])?;
+        if self.wait_ack(254)?.0 != 0 { return Err("OpenRGB 自动灯光交接未保存".into()); }
+        let actual = self.profile_automation()?;
+        if patch.as_object().is_none_or(|items| items.iter().any(|(key, value)| actual[key]["enabled"] != value["enabled"])) {
+            return Err("OpenRGB 自动灯光交接未确认".into());
+        }
+        Ok(())
+    }
+
     pub fn get_controllers(&mut self) -> Result<Vec<ControllerInfo>, String> {
         self.send_packet(0, PKT_CONTROLLER_COUNT, &[])?;
         let (status, pkts) = self.wait_ack(PKT_CONTROLLER_COUNT)?;
@@ -303,6 +326,7 @@ impl OpenRgbClient {
         let dev_id = u32::from_le_bytes(hdr[4..8].try_into().unwrap());
         let pkt_id = u32::from_le_bytes(hdr[8..12].try_into().unwrap());
         let len = u32::from_le_bytes(hdr[12..16].try_into().unwrap()) as usize;
+        if len > 8 * 1024 * 1024 { return Err("SDK 数据包过长".into()); }
         let mut data = vec![0u8; len];
         if len > 0 {
             self.stream

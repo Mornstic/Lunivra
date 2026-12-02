@@ -495,7 +495,9 @@ fn run_service(handle: SERVICE_STATUS_HANDLE) -> Result<(), String> {
             result = sync::restore_pending_startup();
         }
         if sync::startup_restore_pending() && sync::LAST_DISPLAY_STATE.load(Ordering::SeqCst) != 0 {
-            let detail = result.err().unwrap_or_else(|| "部分设备未就绪，可选择场景或点击开灯重试".into());
+            let detail = result
+                .err()
+                .unwrap_or_else(|| "部分设备未就绪，可选择场景或点击开灯重试".into());
             sync::set_startup_error(Some(format!("开机灯光未恢复：{detail}")));
         }
         notify();
@@ -722,6 +724,8 @@ pub fn configure_elevated(enabled: bool, owner: &str, source: &Path) -> Result<(
         return Err("服务安装参数无效".into());
     }
     let previous = config()?;
+    let owned_driver_before = previous.as_ref().is_some_and(|v| v.enabled)
+        && root().join("openrgb-automation.json").is_file();
     let original_image = fs::read(installed_exe()).ok();
     let original_service = service_info()?;
     let expected = format!("\"{}\" --service", installed_exe().display());
@@ -737,6 +741,11 @@ pub fn configure_elevated(enabled: bool, owner: &str, source: &Path) -> Result<(
     let result = configure_impl(enabled, owner, source);
     if result.is_err() {
         let _ = stop_service();
+        if owned_driver_before {
+            let _ = crate::driver::take(&root());
+        } else {
+            let _ = crate::driver::restore(&root());
+        }
         if let Some(cfg) = &previous {
             let _ =
                 sync::atomic_write(&config_path(), &serde_json::to_vec(cfg).unwrap_or_default());
@@ -806,6 +815,7 @@ fn configure_impl(enabled: bool, owner: &str, source: &Path) -> Result<(), Strin
     let timestamp = chrono::Local::now().format("%Y%m%d-%H%M%S-%3f").to_string();
     stop_service()?;
     if !enabled {
+        crate::driver::restore(&root())?;
         if previous.is_some() {
             backup_data(
                 source,
@@ -830,6 +840,15 @@ fn configure_impl(enabled: bool, owner: &str, source: &Path) -> Result<(), Strin
     // Do not silently rewrite or replace the independent hardware driver service.
     sc(&["query", "OpenRGB"])
         .map_err(|_| "请先安装 OpenRGB 系统服务，再启用开机恢复灯光".to_string())?;
+    execute(
+        "WindowsPowerShell/v1.0/powershell.exe",
+        &[
+            "-NoProfile",
+            "-Command",
+            "Start-Service -Name OpenRGB -ErrorAction Stop",
+        ],
+    )?;
+    crate::driver::take(&root())?;
     fs::create_dir_all(bin).map_err(|e| e.to_string())?;
     protect(bin, owner, false)?;
     let executable = std::env::current_exe().map_err(|e| e.to_string())?;
