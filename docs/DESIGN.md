@@ -1,6 +1,6 @@
 # Lunivra design
 
-Lunivra is the working English brand. The application is a quiet desktop lighting companion: everyday scenes and legible device controls, with no gaming dashboard styling. The original project and executable names remain for compatibility. This name has had a preliminary web check, not trademark clearance.
+Lunivra is the working English brand. The application is a quiet desktop lighting companion: everyday scenes and legible device controls, with no gaming dashboard styling. Distributed executables and local deployment use `Lunivra.exe`; the internal Cargo package name and existing application-data directory remain for compatibility. This name has had a preliminary web check, not trademark clearance.
 
 The mark uses two nested light apertures. It appears as a small silhouette in the header and tray, a luminous shape on the application icon, and the subject of the effect page. `tools/gen_icons.py` generates the application and taskbar variants; the tray uses dark ink on light taskbars and light ink on dark taskbars.
 
@@ -15,6 +15,8 @@ Glass belongs to the floating scope selector and contextual panels. Local SVG op
 The direction follows Apple's guidance on [materials](https://developer.apple.com/design/human-interface-guidelines/materials), [typography](https://developer.apple.com/design/human-interface-guidelines/typography), and [Liquid Glass](https://developer.apple.com/videos/play/wwdc2025/219/): keep content readable, give floating controls a distinct material, and use motion to explain state. Reduced transparency, increased contrast, forced colours and reduced motion have explicit fallbacks.
 
 Main, effects, colour, scene library and appearance are reviewed in both appearances using isolated SDK fixtures. These captures validate layout and interaction; optical colour matching still requires observing the hardware.
+
+Login startup shares the settings panel's existing switch and spacing. Its value comes from Windows, independently of the SDK connection or preference file. Saves wait for readback before changing the visible choice; errors stay beside the setting with retry, and system-disabled entries link to Windows Startup Apps. Refresh happens on opening Settings and returning to the window, without a timer. Startup and saved default lighting remain separate decisions. Native light/dark settings and narrow error states are checked alongside keyboard focus and offline operation.
 
 The tool's idle footprint takes priority over continuously animating a background window. Previews pause when the window loses focus, is hidden, or receives a display-off state. Closing destroys the controller and its rendering processes. A main-thread-local WebView2 environment is reused on reopening to avoid repeatedly rebuilding native environments; it does not retain the closed controller. SDK and disk commands use Tauri's background command dispatch while the existing SDK gate serialises hardware access. Native close and drag operations remain on the window thread.
 

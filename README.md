@@ -107,7 +107,7 @@ cargo build --locked --release --features tauri/custom-protocol --manifest-path 
 
 - `--background`：只启动托盘，不主动打开窗口，也不意味着恢复开机灯效。
 - `--startup`：由设置中的登录自启开关配置，在合适的屏幕状态下恢复已保存的开机默认灯效。
-- 数据目录：`%LOCALAPPDATA%\OpenRGBDisplaySync`，保存偏好、场景快照和日志。原程序文件名与数据路径为兼容已有配置而保留。
+- 数据目录：`%LOCALAPPDATA%\OpenRGBDisplaySync`，保存偏好、场景快照和日志。数据路径为兼容已有配置而保留；分发程序和本地部署统一使用 `Lunivra.exe`。
 - 托盘中的“重启灯控服务”会请求管理员权限，操作名为 `OpenRGB` 的 Windows 服务；程序不代替服务安装。
 
 </details>
