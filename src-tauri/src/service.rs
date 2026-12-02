@@ -494,8 +494,9 @@ fn run_service(handle: SERVICE_STATUS_HANDLE) -> Result<(), String> {
             drop(stop);
             result = sync::restore_pending_startup();
         }
-        if let Err(error) = result {
-            sync::set_startup_error(Some(format!("开机灯光未恢复：{error}")));
+        if sync::startup_restore_pending() && sync::LAST_DISPLAY_STATE.load(Ordering::SeqCst) != 0 {
+            let detail = result.err().unwrap_or_else(|| "部分设备未就绪，可选择场景或点击开灯重试".into());
+            sync::set_startup_error(Some(format!("开机灯光未恢复：{detail}")));
         }
         notify();
     });

@@ -538,7 +538,7 @@ pub fn build_studio_state() -> StudioStateDto {
 #[tauri::command(async)]
 pub fn get_studio_state() -> Result<StudioStateDto, String> {
     if let Some(value) = crate::service::call("get_studio_state", serde_json::Value::Null) { return value; }
-    if sync::startup_restore_pending() && sync::startup_restore_ready() {
+    if !crate::service::is_process() && sync::startup_restore_pending() && sync::startup_restore_ready() {
         crate::power::request_reconcile();
     }
     Ok(build_studio_state())
