@@ -26,7 +26,10 @@ def main() -> None:
     ]
     if args.offline:
         command.append("--offline")
-    metadata = json.loads(subprocess.run(command, check=True, capture_output=True, text=True).stdout)
+    result = subprocess.run(command, check=False, capture_output=True, text=True, encoding='utf-8')
+    if result.returncode:
+        raise SystemExit('Cargo metadata failed:\n' + result.stderr)
+    metadata = json.loads(result.stdout)
     notices = []
     if args.notices_dir:
         supplements = json.loads((ROOT / 'tools/license_supplements.json').read_text(encoding='utf-8'))

@@ -39,11 +39,13 @@ def main() -> None:
                 raise SystemExit(f'Missing asset notice: {folder}/{pattern}')
             for source in matches:
                 shutil.copy2(source, target / source.name)
-    command = [sys.executable, str(ROOT / 'tools/export_dependency_licenses.py'),
+    command = [sys.executable, '-X', 'utf8', str(ROOT / 'tools/export_dependency_licenses.py'),
                '--notices-dir', str(destination / 'third-party-licenses')]
     if args.offline:
         command.append('--offline')
-    collected = subprocess.run(command, cwd=ROOT, check=True, capture_output=True, text=True, encoding='utf-8')
+    collected = subprocess.run(command, cwd=ROOT, check=False, capture_output=True, text=True, encoding='utf-8')
+    if collected.returncode:
+        raise SystemExit('Dependency notice collection failed:\n' + collected.stdout + collected.stderr)
     dependency_manifest = json.loads(collected.stdout)
     (destination / 'dependency-licenses.json').write_text(
         json.dumps(dependency_manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')

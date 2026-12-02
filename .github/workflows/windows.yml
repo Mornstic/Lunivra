@@ -25,6 +25,12 @@ jobs:
         run: |
           node --check dist/app.js
           node --check dist/glass-optics.js
+      - name: Validate dependency license collection
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force tmp | Out-Null
+          python -X utf8 tools/export_dependency_licenses.py --notices-dir tmp/license-check > tmp/dependency-licenses.json
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency license validation failed.' }
       - name: Run isolated tests
         run: cargo test --locked --features tauri/custom-protocol --manifest-path src-tauri/Cargo.toml
       - name: Check public source and documentation
