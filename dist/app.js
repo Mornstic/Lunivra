@@ -359,8 +359,9 @@
       state.activePreset = null;
       return;
     }
-    // Preserve the marker across temporary disconnection or automatic screen-off.
-    if (!state.data?.connected || state.data.prefs_error || state.data.sync?.turned_off_by_sync) {
+    // Hardware may still show its boot state before startup restore finishes.
+    // Preserve the choice until a settled readback can confirm or reject it.
+    if (!state.data?.connected || state.data.prefs_error || state.data.sync?.turned_off_by_sync || state.data.sync?.startup_pending) {
       state.activePreset = null;
       return;
     }

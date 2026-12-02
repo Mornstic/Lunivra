@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0-beta.4
+
+- Keep scene memory during startup restoration. Confirm the selected scene only after device readback settles; a confirmed mismatch still clears it. Add a JavaScript regression to Windows CI.
+- Retain Beta 3 lighting lifecycle rules and colour output unchanged.
+
 ## 1.0.0-beta.3
 
 - Remember the last user lighting choice, including explicit Off, separately from temporary display-off recovery. Automatic resume never overrides manual Off.

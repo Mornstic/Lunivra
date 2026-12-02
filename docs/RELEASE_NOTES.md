@@ -1,6 +1,8 @@
-# Lunivra 1.0.0-beta.3
+# Lunivra 1.0.0-beta.4
 
-选好灯光，剩下的交给 Lunivra。Beta 3 将启动与日常灯光整理成一致的规则：默认记住上次选择，熄屏只临时关灯，主动关灯不会被自动亮屏覆盖。
+选好灯光，剩下的交给 Lunivra。Beta 4 将启动与日常灯光整理成一致的规则：默认记住上次选择，熄屏只临时关灯，主动关灯不会被自动亮屏覆盖。
+
+启动恢复完成前，界面会保留场景记忆，待设备状态确认后再显示选中项；避免开机临时灯光清掉上次场景。该情况已加入 CI 回归。
 
 ## 这一版的交互
 
@@ -14,7 +16,7 @@
 
 ## 下载与升级
 
-1. 下载 `Lunivra-1.0.0-beta.3-windows-x64.zip`，解压到固定目录，保留随附许可。
+1. 下载 `Lunivra-1.0.0-beta.4-windows-x64.zip`，解压到固定目录，保留随附许可。
 2. 单独运行支持 SDK v6 的 OpenRGB 服务：`127.0.0.1:6742`，并准备 WebView2 Runtime。
 3. 退出旧版，再运行新 `Lunivra.exe`。需要登录自启时，到设置开启或更新启动路径。
 
@@ -38,9 +40,9 @@
 
 ## English
 
-**Choose your light. Lunivra remembers.** Beta 3 separates the user's lighting choice from temporary display-off recovery. The default remembers the last lighting state, including explicit Off. Settings can alternatively capture fixed startup lighting; everyday adjustments do not replace it.
+**Choose your light. Lunivra remembers.** Beta 4 separates the user's lighting choice from temporary display-off recovery. The default remembers the last lighting state, including explicit Off. Settings can alternatively capture fixed startup lighting; everyday adjustments do not replace it.
 
-Fresh manual and login launches share this policy. Reopening a tray window leaves the current lighting alone. Pausing display sync does not disable startup lighting. Continuous adjustments coalesce disk writes, with a flush at normal exit and Windows session ending; no background device polling is added. Old explicit defaults migrate to fixed lighting, while legacy files and colour calibration remain intact.
+Scene memory is retained while startup restore is pending, and validated against the settled device state. This transition has a dedicated CI regression. Fresh manual and login launches share this policy. Reopening a tray window leaves the current lighting alone. Pausing display sync does not disable startup lighting. Continuous adjustments coalesce disk writes, with a flush at normal exit and Windows session ending; no background device polling is added. Old explicit defaults migrate to fixed lighting, while legacy files and colour calibration remain intact.
 
 Thirty-nine ordinary Rust tests pass; two dedicated hardware tests remain skipped by default. Separate supervised hardware checks, ten native-window checks and fourteen UI-state checks cover restoration, manual Off, startup policy, offline recovery and layouts. Devices are returned to their original state. Actual Windows restart and physical sleep have not been performed.
 

@@ -10,11 +10,11 @@
   <a href="#get-started"><img src="docs/images/badges/sdk.svg" alt="OpenRGB SDK v6" /></a>
   <a href="LICENSE"><img src="docs/images/badges/license.svg" alt="MIT license" /></a>
   <a href="https://github.com/Mornstic/Lunivra/actions/workflows/windows.yml"><img src="https://github.com/Mornstic/Lunivra/actions/workflows/windows.yml/badge.svg?branch=main" alt="Windows build" /></a>
-  <a href="https://github.com/Mornstic/Lunivra/releases/tag/v1.0.0-beta.3"><img src="docs/images/badges/status.svg" alt="Beta release" /></a>
+  <a href="https://github.com/Mornstic/Lunivra/releases/tag/v1.0.0-beta.4"><img src="docs/images/badges/status.svg" alt="Beta release" /></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Mornstic/Lunivra/releases/tag/v1.0.0-beta.3">Download Windows Beta</a> ·
+  <a href="https://github.com/Mornstic/Lunivra/releases/tag/v1.0.0-beta.4">Download Windows Beta</a> ·
   <a href="#get-started">Get started</a> ·
   <a href="docs/SCENES.md">Scenes</a> ·
   <a href="docs/PERFORMANCE.md">Performance</a> ·
@@ -34,7 +34,7 @@ Lunivra controls compatible lighting through a local OpenRGB SDK server. Choose 
 
 <p align="center"><sub>Current UI with fixture device state. The case is illustrative and does not read physical fan RPM. The application UI is currently in Simplified Chinese.</sub></p>
 
-> **1.0.0-beta.3** · A portable Windows x64 Beta. OpenRGB SDK v6 and WebView2 Runtime are required separately. Local visual adjustment has been retained; other hardware remains unverified.
+> **1.0.0-beta.4** · A portable Windows x64 Beta. OpenRGB SDK v6 and WebView2 Runtime are required separately. Local visual adjustment has been retained; other hardware remains unverified.
 
 ## Everyday lighting, fewer steps
 
@@ -63,7 +63,7 @@ OpenRGB, drivers and the SDK service are not bundled. The server must support pr
 
 ### 2. Download and open Lunivra
 
-Download `Lunivra-1.0.0-beta.3-windows-x64.zip` from the [release page](https://github.com/Mornstic/Lunivra/releases/tag/v1.0.0-beta.3), extract it and run `Lunivra.exe`. This is an unsigned portable package; keep the included license notices with it. If needed, install the [Microsoft WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
+Download `Lunivra-1.0.0-beta.4-windows-x64.zip` from the [release page](https://github.com/Mornstic/Lunivra/releases/tag/v1.0.0-beta.4), extract it and run `Lunivra.exe`. This is an unsigned portable package; keep the included license notices with it. If needed, install the [Microsoft WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
 
 <details>
 <summary>Build from source</summary>
