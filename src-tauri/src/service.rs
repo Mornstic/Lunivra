@@ -935,24 +935,13 @@ fn configure_impl(enabled: bool, owner: &str, source: &Path) -> Result<(), Strin
     }
     Err("后台服务未能就绪，正在恢复原设置".into())
 }
-fn elevate(enabled: bool) -> Result<(), String> {
+fn run_elevated(executable: &Path, arguments: &str) -> Result<u32, String> {
     use windows::Win32::System::Threading::{GetExitCodeProcess, WaitForSingleObject};
     use windows::Win32::UI::Shell::{
         ShellExecuteExW, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW,
     };
-    let owner = owner_sid()?;
-    let source = std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .ok_or("无法确认用户数据目录")?
-        .join("OpenRGBDisplaySync");
-    let executable = std::env::current_exe().map_err(|e| e.to_string())?;
     let file = wide(executable.to_str().ok_or("程序路径无效")?);
-    let parameters = wide(&format!(
-        "--configure-service {} {} \"{}\"",
-        if enabled { "enable" } else { "disable" },
-        owner,
-        source.display()
-    ));
+    let parameters = wide(arguments);
     let mut info = SHELLEXECUTEINFOW {
         cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
         fMask: SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC,
@@ -964,16 +953,49 @@ fn elevate(enabled: bool) -> Result<(), String> {
     };
     unsafe {
         ShellExecuteExW(&mut info)
-            .map_err(|_| "未完成 Windows 管理员授权，后台设置未更改".to_string())?;
+            .map_err(|_| "未完成 Windows 管理员授权，设置未更改".to_string())?;
         let waited = WaitForSingleObject(info.hProcess, 120000);
         let mut code = 1;
         let result = GetExitCodeProcess(info.hProcess, &mut code);
         let _ = CloseHandle(info.hProcess);
         result.map_err(|e| e.to_string())?;
-        if waited.0 != 0 || code != 0 {
-            return Err(fs::read_to_string(source.join("service-setup-error.txt"))
-                .unwrap_or_else(|_| "后台服务设置未完成，请重试".into()));
+        if waited.0 != 0 {
+            return Err("Windows 服务操作尚未完成，请稍后检查状态".into());
         }
+        Ok(code)
+    }
+}
+fn elevate(enabled: bool) -> Result<(), String> {
+    let owner = owner_sid()?;
+    let source = std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .ok_or("无法确认用户数据目录")?
+        .join("OpenRGBDisplaySync");
+    let executable = std::env::current_exe().map_err(|e| e.to_string())?;
+    let arguments = format!(
+        "--configure-service {} {} \"{}\"",
+        if enabled { "enable" } else { "disable" },
+        owner,
+        source.display()
+    );
+    if run_elevated(&executable, &arguments)? != 0 {
+        return Err(fs::read_to_string(source.join("service-setup-error.txt"))
+            .unwrap_or_else(|_| "后台服务设置未完成，请重试".into()));
+    }
+    Ok(())
+}
+pub fn restart_driver() -> Result<(), String> {
+    let _guard = MANAGEMENT.lock().map_err(|_| "后台设置暂不可用")?;
+    // Restart-Service -Force stops dependent services. Restore our dependency
+    // only if it was running, and leave OpenRGB's startup/recovery policy intact.
+    let script = "$ErrorActionPreference='Stop'; $s=Get-Service -Name LunivraLighting -ErrorAction SilentlyContinue; $resume=$s -and $s.Status -eq 'Running'; try { Restart-Service -Name OpenRGB -Force -ErrorAction Stop } finally { if($resume) { Start-Service -Name LunivraLighting -ErrorAction Stop } }";
+    let arguments = format!("-NoProfile -WindowStyle Hidden -Command \"{script}\"");
+    if run_elevated(
+        &system_tool("WindowsPowerShell/v1.0/powershell.exe"),
+        &arguments,
+    )? != 0
+    {
+        return Err("重启灯控服务失败，请检查 OpenRGB 和后台服务状态".into());
     }
     Ok(())
 }

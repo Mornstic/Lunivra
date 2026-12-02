@@ -10,6 +10,8 @@
 | `LunivraLighting` | 自动启动的独立服务，LocalService 低权限账户，启动恢复、随屏关灯、灯光记忆 |
 | `OpenRGB` | 独立硬件驱动/SDK Windows 服务，作为依赖；不由 Lunivra 安装或重新配置 |
 
+托盘中的“重启灯控服务”会等待操作结果；重启 OpenRGB 后，重新启动此前正在运行的 Lunivra 后台，不改写 OpenRGB 的启动或故障恢复策略。
+
 系统服务并不提供断电记忆。Windows 就绪之前的灯光由硬件决定。本实现不调用保存到硬件 Flash 的操作。
 
 ## 运行与权限

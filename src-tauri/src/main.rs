@@ -299,7 +299,14 @@ fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                 let _ = app.emit("sync-changed", ());
             }
             "restart-svc" => {
-                let _ = commands::restart_lighting_service();
+                let handle = app.clone();
+                std::thread::spawn(move || {
+                    if let Err(error) = commands::restart_lighting_service() {
+                        show_or_create_main_window(&handle);
+                        let _ = handle.emit("sync-error", error);
+                    }
+                    let _ = handle.emit("sync-changed", ());
+                });
             }
             "log" => {
                 let _ = commands::open_log_file();

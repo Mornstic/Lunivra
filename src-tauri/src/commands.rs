@@ -1127,18 +1127,7 @@ pub fn drag_main_window(app: tauri::AppHandle) {
 
 #[tauri::command(async)]
 pub fn restart_lighting_service() -> Result<(), String> {
-    // Elevation is required to touch a Windows service; also arm crash auto-recovery once.
-    let inner = "Restart-Service OpenRGB -Force; sc.exe failure OpenRGB reset= 86400 actions= restart/5000/restart/5000/restart/5000";
-    let ps = format!(
-        "Start-Process powershell -Verb RunAs -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-Command','{inner}'"
-    );
-    Command::new("powershell")
-        .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &ps])
-        .creation_flags(CREATE_NO_WINDOW)
-        .spawn()
-        .map_err(|e| format!("重启灯控服务失败: {e}"))?;
-    sync::log_info("RestartLightingService: elevation requested");
-    Ok(())
+    crate::service::restart_driver()
 }
 
 #[tauri::command(async)]
