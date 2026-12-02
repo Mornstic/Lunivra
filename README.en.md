@@ -16,6 +16,7 @@
 <p align="center">
   <a href="https://github.com/Mornstic/Lunivra/releases/tag/v1.0.0-beta.6">Download Windows Beta</a> ·
   <a href="#get-started">Get started</a> ·
+  <a href="docs/FAQ.en.md">FAQ</a> ·
   <a href="docs/SCENES.md">Scenes</a> ·
   <a href="docs/PERFORMANCE.md">Performance</a> ·
   <a href="CONTRIBUTING.md">Contribute</a> ·
@@ -43,7 +44,7 @@ Lunivra controls compatible lighting through a local OpenRGB SDK server. Choose 
 - **Find the right interface.** Flash to identify it, rename it, or hide unused interfaces from the control page.
 - **Display-linked lighting.** Save and switch off on Windows display-off notifications; restore when the display returns, or pause the automation.
 - **Recover lighting at boot.** An optional Windows service restores lighting and follows display power. The UI only needs to run when adjusting lights.
-- **A quiet tray companion.** Closing the window releases the UI while the tray continues working. Unfocused previews pause; light, dark and system appearance are supported.
+- **Open the UI when needed.** The system service needs no window or tray; standalone mode retains a lightweight tray. Light, dark and system appearance are supported.
 
 <a id="get-started"></a>
 
@@ -51,7 +52,9 @@ Lunivra controls compatible lighting through a local OpenRGB SDK server. Choose 
 
 ### 1. Prepare OpenRGB
 
-Install and run [OpenRGB](https://openrgb.org/) separately. Enable a local SDK server:
+Get the Windows 64-bit installer from [OpenRGB releases](https://openrgb.org/releases.html). For automatic recovery, choose **Install System Service** in its installer. Memory and some motherboards also require PawnIO as described by OpenRGB. See the [upstream installer source](https://github.com/CalcProgrammer1/OpenRGB/blob/master/scripts/build-msi.ps1) for these options.
+
+Confirm that OpenRGB detects your lighting devices and provides its local SDK:
 
 ```text
 Host       127.0.0.1
@@ -83,7 +86,26 @@ The frontend is packaged static source: **no Node or npm build step is required*
 
 Use the scene picker on the main screen. With system recovery enabled, closing the window exits the UI while the service continues. Standalone mode retains the tray for display sync. If disconnected, start the SDK server and use the retry action.
 
-Enable **开机恢复灯光** in Settings and accept the Windows administrator prompt to install the optional background service. This requires the separate OpenRGB Windows service. Successful setup removes owned legacy Lunivra login entries; the UI does not need login startup. **启动时灯光** restores the last choice, including manual Off, or a fixed capture. [Daily behaviour →](docs/STARTUP.md) · [Service architecture →](docs/SERVICE.md)
+### 4. Recommended: enable system recovery
+
+Open **Settings → 开机恢复灯光** and accept the Windows administrator prompt. Leave **启动时灯光 → 恢复上次** selected to keep the last lighting choice. Capture a fixed setup only if you want the same lighting at each start.
+
+When Settings says **系统后台已启用，无需打开界面**, setup is complete. Open Lunivra only when adjusting lights; no UI login-startup entry is needed. The first handoff requires an online OpenRGB SDK. Lunivra backs up and disables OpenRGB's boot/resume/suspend automatic profile triggers to prevent conflicting restores. Disabling recovery restores those flags while retaining scene files and respecting later changes to profile selections.
+
+## What happens at boot or when I close the app?
+
+| Moment or action | What controls the lights |
+| --- | --- |
+| Power on, before Windows is ready | Hardware controls its initial lighting; Lunivra cannot act yet |
+| Windows services ready, recovery enabled | The system service restores lighting through OpenRGB; the UI need not start |
+| Close the Lunivra window, recovery enabled | The UI exits; background recovery and display sync continue |
+| Recovery disabled | Lunivra runs when opened manually; closing retains the tray, and exiting the tray stops its automation |
+
+**Saving a choice is different from saving to hardware.** Lunivra stores lighting on the PC and restores it once Windows is ready. This Beta does not write device nonvolatile storage or promise the same colour immediately after power is restored. Exiting does not actively turn off or reset devices, but a stopped app cannot follow display power.
+
+The last-state policy remembers manual Off. A fixed setup overrides the previous choice at the next startup. Display Off is temporary and does not overwrite either policy.
+
+[Daily behaviour →](docs/STARTUP.md) · [FAQ and troubleshooting →](docs/FAQ.en.md) · [Service architecture →](docs/SERVICE.md)
 
 ## Compatibility and colour
 
@@ -96,11 +118,11 @@ Enable **开机恢复灯光** in Settings and accept the Windows administrator p
 
 Scene swatches show intended sRGB colours. Supported models convert them through a shared colour output layer before sending device values. Screen RGB and physical LEDs do not inherently match; local visual adjustment is retained, without promoting machine-specific profiles to universal defaults. A successful device acknowledgement does not prove optical accuracy. The case layout and animation are UI illustrations. [Scene notes →](docs/SCENES.md) · [Colour output →](docs/COLOR.md)
 
-## Render when open, stay quiet in the tray
+## Lightweight background, UI on demand
 
 The system service uses Windows power notifications without continuous device polling. It creates no WebView, desktop window or tray. Closing the managed UI exits its process; standalone mode retains a lightweight tray and destroys the WebView.
 
-Window lifecycle, interaction pressure and a ten-minute native run have been measured on the current machine. **An open WebView2 UI still has a memory cost.** Conditions, results and limits are recorded in [performance notes](docs/PERFORMANCE.md); they are not a guarantee for every Windows setup.
+Earlier native UI measurements cover window lifecycle, interaction pressure and a ten-minute run on the current machine. **An open WebView2 UI still has a memory cost.** Conditions, results and limits are recorded in [performance notes](docs/PERFORMANCE.md); they are not a guarantee for every Windows setup.
 
 <details>
 <summary><strong>Launch flags and local data</strong></summary>

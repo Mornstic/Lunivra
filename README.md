@@ -16,6 +16,7 @@
 <p align="center">
   <a href="https://github.com/Mornstic/Lunivra/releases/tag/v1.0.0-beta.6">下载 Windows Beta</a> ·
   <a href="#get-started">开始使用</a> ·
+  <a href="docs/FAQ.md">使用问答</a> ·
   <a href="docs/SCENES.md">场景与配色</a> ·
   <a href="docs/PERFORMANCE.md">性能实测</a> ·
   <a href="CONTRIBUTING.md">参与贡献</a> ·
@@ -43,7 +44,7 @@ Lunivra 通过本机 OpenRGB SDK 控制兼容设备的灯光。选一个场景�
 - **找到对应接口** — 闪灯定位后重命名接口，隐藏控制页面中不使用的接口。
 - **随屏关灯** — Windows 熄屏时保存并关灯，亮屏后恢复；也可以暂停自动联动。
 - **开机恢复灯光** — 系统后台负责恢复和随屏关灯；界面无需登录自启，只在调灯时打开。
-- **安静常驻** — 关闭窗口释放界面，托盘继续工作；失焦时暂停动态预览，支持浅色、深色和跟随系统。
+- **按需打开界面** — 系统后台无需窗口或托盘；未启用后台时保留轻量托盘。支持浅色、深色和跟随系统。
 
 <a id="get-started"></a>
 
@@ -51,7 +52,9 @@ Lunivra 通过本机 OpenRGB SDK 控制兼容设备的灯光。选一个场景�
 
 ### 1. 准备 OpenRGB
 
-单独安装并运行 [OpenRGB](https://openrgb.org/)，启用本机 SDK 服务：
+从 [OpenRGB 官方下载页](https://openrgb.org/releases.html)获取 Windows 64 位安装版；推荐在安装向导选择 **Install System Service**，供 Windows 后台访问设备。内存及部分主板还需要按 OpenRGB 提示准备 PawnIO。安装选项见 [OpenRGB 官方安装说明来源](https://github.com/CalcProgrammer1/OpenRGB/blob/master/scripts/build-msi.ps1)。
+
+确认 OpenRGB 已识别你的灯光设备，并提供本机 SDK：
 
 ```text
 地址     127.0.0.1
@@ -83,7 +86,26 @@ cargo build --locked --release --features tauri/custom-protocol --manifest-path 
 
 在主屏选择场景即可。启用系统后台后，关闭窗口会退出界面，灯光恢复和随屏关灯继续工作；未启用时关闭窗口保留托盘。连接断开时，先启动 SDK 服务，再点击主屏“重试连接”。
 
-在设置中开启“开机恢复灯光”，按 Windows 提示授权一次，即可安装系统后台；这需要预先安装 OpenRGB Windows 服务。启用成功后移除 Lunivra 旧的登录自启项，无需再让界面开机启动。“启动时灯光”默认恢复上次选择，包括手动关灯，也可保存固定灯光。[日常使用 →](docs/STARTUP.md) · [后台服务 →](docs/SERVICE.md)
+### 4. 推荐：开启“开机恢复灯光”
+
+打开 **设置 → 开机恢复灯光**，按 Windows 提示完成管理员授权。保持默认的 **启动时灯光 → 恢复上次** 即可；希望每天使用固定配色时，再保存一份固定灯光。
+
+设置显示“系统后台已启用，无需打开界面”后就完成了。以后只在调灯时打开 Lunivra，无需再添加登录自启。首次交接需要 OpenRGB SDK 在线；Lunivra 会备份并关闭 OpenRGB 自身的开机、唤醒和休眠自动加载，避免两套规则相互覆盖。关闭功能时会还原这些开关，保留原场景文件和用户之后更改的场景选择。
+
+## 开机和关窗后，灯光会怎样？
+
+| 时刻或操作 | 谁负责、会发生什么 |
+| --- | --- |
+| 按下电源，Windows 尚未就绪 | 硬件负责上电灯光；Lunivra 此时尚不能控制 |
+| Windows 服务就绪，已开启开机恢复 | 系统后台通过 OpenRGB 恢复灯光；界面无需启动 |
+| 关闭 Lunivra 窗口，已开启开机恢复 | 界面退出；后台继续恢复灯光和随屏关灯 |
+| 未开启开机恢复 | 手动打开时才运行；关闭窗口保留托盘，从托盘退出后停止联动 |
+
+**记住设置，不等于写入硬件。** Lunivra 将灯光选择保存在电脑中，由后台在 Windows 就绪后恢复。本版不写设备掉电存储，也不保证断电后立即保留同一颜色。退出程序不会主动关灯或复位设备，但程序停止后无法继续随屏联动。
+
+“恢复上次”会保留手动关灯；“固定灯光”会在下次启动时应用固定方案。熄屏只是临时关灯，不会覆盖这两个选择。
+
+[完整行为表 →](docs/STARTUP.md) · [常见问题与排错 →](docs/FAQ.md) · [服务实现与权限 →](docs/SERVICE.md)
 
 ## 兼容性与颜色
 
@@ -100,7 +122,7 @@ cargo build --locked --release --features tauri/custom-protocol --manifest-path 
 
 系统后台使用 Windows 电源通知，不持续轮询设备，也不创建 WebView、窗口或托盘。启用后台后关闭窗口会退出界面进程；未启用时保留轻量托盘并销毁 WebView。
 
-已完成本机的窗口循环、交互压力和 10 分钟运行验证。**开窗时仍有 WebView2 的内存开销**；测试条件、数据和限制都记录在 [性能实测](docs/PERFORMANCE.md)，不将单机结果当作所有设备的保证。
+既有界面的窗口循环、交互压力和 10 分钟实测结果已保留。**开窗时仍有 WebView2 的内存开销**；测试条件、数据和限制都记录在 [性能实测](docs/PERFORMANCE.md)，不将单机结果当作所有设备的保证。
 
 <details>
 <summary><strong>启动参数与数据位置</strong></summary>
@@ -121,7 +143,7 @@ cargo test --locked --features tauri/custom-protocol --manifest-path .\src-tauri
 python tools/check_release.py
 ```
 
-Node 仅用于可选的 JavaScript 语法检查。普通 Rust 测试使用独立临时数据目录；标记为 `ignored` 的硬件测试默认不运行。
+Node 用于开发阶段的 JavaScript 语法和回归检查，应用运行与源码构建无需 Node。普通 Rust 测试使用独立临时数据目录；标记为 `ignored` 的硬件测试默认不运行。
 
 | 入口 | 内容 |
 | --- | --- |

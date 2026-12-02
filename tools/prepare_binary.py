@@ -28,7 +28,7 @@ def main() -> None:
         raise SystemExit('A built Windows executable is required.')
     destination.mkdir(parents=True)
     shutil.copy2(executable, destination / 'Lunivra.exe')
-    for name in ('LICENSE', 'THIRD_PARTY_NOTICES.md', 'docs/BINARY-USAGE.md', 'docs/COLOR.md', 'docs/STARTUP.md', 'docs/SERVICE.md', 'docs/RELEASE_NOTES.md'):
+    for name in ('LICENSE', 'THIRD_PARTY_NOTICES.md', 'docs/BINARY-USAGE.md', 'docs/COLOR.md', 'docs/STARTUP.md', 'docs/SERVICE.md', 'docs/FAQ.md', 'docs/FAQ.en.md', 'docs/RELEASE_NOTES.md'):
         shutil.copy2(ROOT / name, destination / Path(name).name)
     for folder, patterns in (('fonts', ('OFL-*.txt',)), ('vendor', ('*LICENSE*', '*MIT*'))):
         target = destination / 'dist/assets' / folder
