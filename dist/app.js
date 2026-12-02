@@ -36,6 +36,10 @@
     modeApplying: false,
     blinking: false,
     settingsInFlight: false,
+    startup: null,
+    startupBusy: false,
+    startupSaving: false,
+    startupError: null,
     gestureSerial: 0,
     activePreset: null,
     sceneApplying: null,
@@ -79,6 +83,69 @@
     el.classList.remove("hidden");
     clearTimeout(el._t);
     el._t = setTimeout(() => el.classList.add("hidden"), 3800);
+  }
+
+  function renderStartup() {
+    const value = state.startup;
+    const blocked = !!value?.blocked_by_windows;
+    const toggle = $("startupSwitch");
+    toggle.setAttribute("aria-checked", String(!!value?.enabled));
+    toggle.setAttribute("aria-busy", String(state.startupBusy));
+    toggle.disabled = state.startupBusy || !value || !!state.startupError || blocked;
+    $("startupRow").dataset.error = String(!!state.startupError);
+    $("startupHelp").textContent = state.startupBusy ? (state.startupSaving ? "正在保存…" : "正在读取 Windows 设置…")
+      : state.startupError || (blocked ? "已被 Windows 禁用，请在系统设置中启用"
+        : value?.needs_update ? "启动位置已变化，开启以更新到当前位置"
+          : "登录 Windows 后在托盘中运行");
+    $("startupRetryBtn").classList.toggle("hidden", !state.startupError || state.startupBusy);
+    $("startupWindowsBtn").classList.toggle("hidden", (!blocked && !state.startupError) || state.startupBusy);
+  }
+
+  async function refreshStartup() {
+    if (state.startupBusy) return;
+    const focused = document.activeElement;
+    // Read on demand, independently of the OpenRGB connection and preferences.
+    state.startupBusy = true;
+    renderStartup();
+    try {
+      state.startup = await invoke("get_startup_state");
+      state.startupError = null;
+    } catch (error) {
+      state.startup = null;
+      state.startupError = String(error);
+    } finally {
+      state.startupBusy = false;
+      renderStartup();
+      if (["startupRetryBtn", "startupWindowsBtn", "startupSwitch"].includes(focused?.id)
+          && !$("appearanceModal").classList.contains("hidden") && document.activeElement === document.body) {
+        (state.startupError ? $("startupRetryBtn") : state.startup?.blocked_by_windows ? $("startupWindowsBtn") : $("startupSwitch")).focus({ preventScroll: true });
+      }
+    }
+  }
+
+  async function toggleStartup() {
+    if (state.startupBusy || !state.startup || state.startupError || state.startup.blocked_by_windows) return;
+    const enabled = !state.startup.enabled;
+    state.startupBusy = true;
+    state.startupSaving = true;
+    state.startupError = null;
+    renderStartup();
+    try {
+      state.startup = await invoke("set_startup_enabled", { enabled });
+      if (state.startup.enabled === enabled) showToast(enabled ? "已开启登录时启动" : "已关闭登录时启动");
+    } catch (error) {
+      // A write may have partially succeeded: re-read rather than assuming rollback.
+      try { state.startup = await invoke("get_startup_state"); }
+      catch { state.startup = null; }
+      state.startupError = String(error);
+    } finally {
+      state.startupBusy = false;
+      state.startupSaving = false;
+      renderStartup();
+      if (!$("appearanceModal").classList.contains("hidden")) {
+        (state.startupError ? $("startupRetryBtn") : state.startup?.blocked_by_windows ? $("startupWindowsBtn") : $("startupSwitch")).focus({ preventScroll: true });
+      }
+    }
   }
 
   function reportAction(data, successMessage = "") {
@@ -1903,6 +1970,7 @@
     };
     $("settingsBtn").addEventListener("click", () => {
       appearanceModal.classList.remove("hidden");
+      refreshStartup();
       requestAnimationFrame(() => ($("appearanceSelect").disabled ? $("closeAppearanceBtn") : $("appearanceSelect")).focus());
     });
     $("closeAppearanceBtn").addEventListener("click", closeAppearance);
@@ -1910,7 +1978,7 @@
     appearanceModal.addEventListener("keydown", (event) => {
       if (event.key === "Escape") { event.preventDefault(); closeAppearance(); return; }
       if (event.key !== "Tab") return;
-      const focusable = [...appearanceModal.querySelectorAll("button:not(:disabled), select:not(:disabled)")];
+      const focusable = [...appearanceModal.querySelectorAll("button:not(:disabled), select:not(:disabled)")].filter((el) => el.getClientRects().length);
       if (!focusable.length) return;
       if (event.shiftKey && document.activeElement === focusable[0]) { event.preventDefault(); focusable[focusable.length - 1].focus(); }
       else if (!event.shiftKey && document.activeElement === focusable[focusable.length - 1]) { event.preventDefault(); focusable[0].focus(); }
@@ -1933,6 +2001,15 @@
     };
     $("appearanceSelect").addEventListener("change", () => setDisplayPreference({ appearance: $("appearanceSelect").value }));
     $("motionSwitch").addEventListener("click", () => setDisplayPreference({ previewMotion: state.data?.prefs?.preview_motion === false }));
+    $("startupSwitch").addEventListener("click", toggleStartup);
+    $("startupRetryBtn").addEventListener("click", refreshStartup);
+    $("startupWindowsBtn").addEventListener("click", async () => {
+      try { await invoke("open_startup_settings"); }
+      catch (error) { showToast(String(error)); }
+    });
+    window.addEventListener("focus", () => {
+      if (!appearanceModal.classList.contains("hidden")) refreshStartup();
+    });
     $("openModes").addEventListener("click", () => {
       state.returnFocus = $("openModes");
       showScreen("modes");

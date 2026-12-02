@@ -4,6 +4,7 @@ mod color;
 mod commands;
 mod openrgb;
 mod power;
+mod startup;
 mod sync;
 
 use std::sync::atomic::Ordering;
@@ -352,6 +353,9 @@ fn main() {
         }))
         .invoke_handler(tauri::generate_handler![
             commands::get_studio_state,
+            startup::get_startup_state,
+            startup::set_startup_enabled,
+            startup::open_startup_settings,
             commands::apply_mode,
             commands::apply_preset,
             commands::save_custom_preset,

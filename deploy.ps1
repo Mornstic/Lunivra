@@ -1,48 +1,88 @@
-param([switch]$Run, [switch]$Background)
+param([switch]$Run, [switch]$Background, [string]$SourceExecutable)
 
 $ErrorActionPreference = 'Stop'
-$manifest = Join-Path $PSScriptRoot 'src-tauri\Cargo.toml'
-& cargo build --locked --release --features tauri/custom-protocol --manifest-path $manifest
-if ($LASTEXITCODE -ne 0) { throw "Build failed with exit code $LASTEXITCODE." }
+if (-not $SourceExecutable) {
+    & cargo build --locked --release --features tauri/custom-protocol --manifest-path (Join-Path $PSScriptRoot 'src-tauri\Cargo.toml')
+    if ($LASTEXITCODE -ne 0) { throw "Build failed with exit code $LASTEXITCODE." }
+    $SourceExecutable = Join-Path $PSScriptRoot 'src-tauri\target\release\openrgb-studio.exe'
+}
+$source = (Resolve-Path -LiteralPath $SourceExecutable).Path
+if ((Get-Item -LiteralPath $source).VersionInfo.ProductName -ne 'Lunivra') { throw 'The executable is not a Lunivra build.' }
+$destinationDir = Join-Path $env:LOCALAPPDATA 'Programs\Lunivra'
+$destination = Join-Path $destinationDir 'Lunivra.exe'
+$legacy = Join-Path $env:LOCALAPPDATA 'Programs\OpenRGBDisplaySync\OpenRGBStudio.exe'
+$runPath = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+$startupNames = @('Lunivra', 'OpenRGBDisplaySync', 'OpenRGBStudio')
+$originalStartup = @{}
+$startupValues = Get-ItemProperty -LiteralPath $runPath -ErrorAction SilentlyContinue
+foreach ($name in $startupNames) {
+    $property = if ($startupValues) { $startupValues.PSObject.Properties[$name] } else { $null }
+    $value = if ($property) { $property.Value } else { $null }
+    if ($null -ne $value) {
+        $commandMatch = [regex]::Match($value, '^\s*"?([^"\r\n]+?\.exe)"?(?:\s|$)', 'IgnoreCase')
+        if (-not $commandMatch.Success -or [IO.Path]::GetFileName($commandMatch.Groups[1].Value) -notin @('Lunivra.exe', 'OpenRGBStudio.exe', 'openrgb-studio.exe')) {
+            throw "The startup entry '$name' is not owned by Lunivra. No installation changes made."
+        }
+        $originalStartup[$name] = $value
+    }
+}
+# Updating the command under its existing name preserves Task Manager's decision.
+# A fresh installation never enables login startup implicitly.
+$startupCommand = '"' + $destination + '" --startup'
+if ($originalStartup.Count -and $startupCommand.Length -gt 260) { throw 'The installation path exceeds the Windows Run command limit.' }
 
-$source = Join-Path $PSScriptRoot 'src-tauri\target\release\openrgb-studio.exe'
-$destinationDir = Join-Path $env:LOCALAPPDATA 'Programs\OpenRGBDisplaySync'
-$destination = Join-Path $destinationDir 'OpenRGBStudio.exe'
-$backupDir = Join-Path $destinationDir 'backups'
+$backupDir = Join-Path $destinationDir ('backups\update-' + (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
 New-Item -ItemType Directory -Force -Path $destinationDir, $backupDir | Out-Null
-$stage = Join-Path $destinationDir "OpenRGBStudio.stage-$PID.exe"
-$replaceBackup = Join-Path $destinationDir "OpenRGBStudio.replace-$PID.exe"
+$stage = Join-Path $destinationDir "Lunivra.stage-$PID.exe"
+$replaceBackup = Join-Path $backupDir 'replacement.exe'
 $previous = $null
 if (Test-Path -LiteralPath $destination) {
-    $previous = Join-Path $backupDir ("OpenRGBStudio-{0}.exe" -f (Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
+    $previous = Join-Path $backupDir 'Lunivra.exe'
     Copy-Item -LiteralPath $destination -Destination $previous
 }
 Copy-Item -LiteralPath $source -Destination $stage
 $sourceHash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
 if ((Get-FileHash -LiteralPath $stage -Algorithm SHA256).Hash -ne $sourceHash) { throw 'Staged executable checksum mismatch.' }
 
-$running = @(Get-CimInstance Win32_Process -Filter "Name='OpenRGBStudio.exe'" | Where-Object { $_.ExecutablePath -eq $destination })
-$stopped = $false
+$shortcutPath = Join-Path ([Environment]::GetFolderPath('Programs')) 'Lunivra.lnk'
+$shortcutBackup = Join-Path $backupDir 'Lunivra.lnk'
+if (Test-Path -LiteralPath $shortcutPath) { Copy-Item -LiteralPath $shortcutPath -Destination $shortcutBackup }
+$running = @(Get-CimInstance Win32_Process -Filter "Name='Lunivra.exe' OR Name='OpenRGBStudio.exe'" | Where-Object { $_.ExecutablePath -in @($destination, $legacy) })
 $replaced = $false
 try {
-    foreach ($process in $running) { Stop-Process -Id $process.ProcessId; $stopped = $true }
+    foreach ($process in $running) { Stop-Process -Id $process.ProcessId }
     foreach ($process in $running) { Wait-Process -Id $process.ProcessId -Timeout 10 -ErrorAction SilentlyContinue }
-    if ($previous) {
-        [IO.File]::Replace($stage, $destination, $replaceBackup, $true)
-    } else {
-        Move-Item -LiteralPath $stage -Destination $destination
-    }
+    if ($previous) { [IO.File]::Replace($stage, $destination, $replaceBackup, $true) }
+    else { Move-Item -LiteralPath $stage -Destination $destination }
     $replaced = $true
     if ((Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash -ne $sourceHash) { throw 'Installed executable checksum mismatch.' }
+
+    $shell = New-Object -ComObject WScript.Shell
+    $shortcut = $shell.CreateShortcut($shortcutPath)
+    $shortcut.TargetPath = $destination
+    $shortcut.WorkingDirectory = $destinationDir
+    $shortcut.IconLocation = "$destination,0"
+    $shortcut.Description = 'Lunivra'
+    $shortcut.Save()
+    foreach ($name in $originalStartup.Keys) { Set-ItemProperty -LiteralPath $runPath -Name $name -Value $startupCommand }
+
     if ($Run) {
         if ($Background) { Start-Process -FilePath $destination -ArgumentList '--background' -WindowStyle Hidden | Out-Null }
         else { Start-Process -FilePath $destination -WindowStyle Hidden | Out-Null }
     }
-    if (Test-Path -LiteralPath $replaceBackup) { Remove-Item -LiteralPath $replaceBackup }
     Write-Host "Installed: $destination"
-    if ($previous) { Write-Host "Previous version: $previous" }
+    Write-Host "Version: $((Get-Item -LiteralPath $destination).VersionInfo.ProductVersion)"
+    Write-Host "Backup: $backupDir"
 } catch {
-    if ($replaced -and $previous) { Copy-Item -LiteralPath $previous -Destination $destination -Force }
-    if ($stopped -and $previous) { Start-Process -FilePath $destination -WindowStyle Hidden | Out-Null }
+    if ($replaced) {
+        if ($previous) { Copy-Item -LiteralPath $previous -Destination $destination -Force }
+        else { Remove-Item -LiteralPath $destination -ErrorAction SilentlyContinue }
+    }
+    if (Test-Path -LiteralPath $shortcutBackup) { Copy-Item -LiteralPath $shortcutBackup -Destination $shortcutPath -Force }
+    elseif (Test-Path -LiteralPath $shortcutPath) { Remove-Item -LiteralPath $shortcutPath }
+    foreach ($name in $originalStartup.Keys) { Set-ItemProperty -LiteralPath $runPath -Name $name -Value $originalStartup[$name] }
+    foreach ($process in $running) { Start-Process -FilePath $process.ExecutablePath -ArgumentList '--background' -WindowStyle Hidden | Out-Null }
     throw
+} finally {
+    if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage }
 }

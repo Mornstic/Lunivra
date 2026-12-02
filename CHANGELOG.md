@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-beta.2
+
+- Add a login-startup switch to Settings, backed by the current user's Windows startup entry. Read the actual registry state on opening Settings and returning from Windows; report system-disabled entries and moved executables without background polling or an OpenRGB dependency.
+- Start silently in the tray at login and use the existing startup lighting restoration. Keep login startup separate from the saved default scene; new installations remain opt-in.
+- Preserve Windows' disabling decision when handling legacy startup entries. Provide an action to open Windows Startup Apps, with inline errors, retry, keyboard access and guarded saves.
+- Use `Programs\Lunivra\Lunivra.exe` and a Lunivra Start menu shortcut in local deployment. Retain executable backups, existing startup choices and application data.
+- Keep the accepted colour output and device calibration unchanged.
+
 ## 1.0.0-beta.1
 
 - Separate target sRGB colours from device output in one Rust colour layer, shared by scenes and manual controls. Use cached high-precision transfer tables and recompute software brightness from recorded targets. Preserve raw snapshot restore semantics and support device-specific profiles; local visual adjustment is retained, while cross-device optical accuracy is unverified.

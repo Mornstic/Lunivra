@@ -301,6 +301,17 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 10 4 4 4-4"/></svg>
         </div>
       </div>
+      <div class="appearance-motion startup-row" id="startupRow">
+        <div class="startup-copy">
+          <span class="appearance-motion-title" id="startupLabel">登录时启动</span>
+          <span class="appearance-motion-detail" id="startupHelp" role="status" aria-live="polite">正在读取 Windows 设置…</span>
+          <div class="startup-actions">
+            <button type="button" class="settings-link hidden" id="startupRetryBtn">重试</button>
+            <button type="button" class="settings-link hidden" id="startupWindowsBtn">在 Windows 中管理</button>
+          </div>
+        </div>
+        <button type="button" class="rocker" id="startupSwitch" role="switch" aria-checked="false" aria-labelledby="startupLabel" aria-describedby="startupHelp" disabled><span class="rocker-knob"></span></button>
+      </div>
       <div class="appearance-motion">
         <div><span class="appearance-motion-title">随屏关灯</span><span class="appearance-motion-detail">熄屏时关闭，亮屏时恢复</span></div>
         <button type="button" class="rocker" id="autoSyncSettingsSwitch" role="switch" aria-checked="true" aria-label="随屏自动关灯"><span class="rocker-knob"></span></button>

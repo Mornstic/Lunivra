@@ -1521,7 +1521,7 @@ body.is-display-off .fan-rotor, body.is-display-off .fan-light, body.is-display-
 .hero-seg button { position: relative; z-index: 1; }
 .hero-seg button:disabled { opacity: .38; cursor: default; }
 .hero-seg button.active { background: transparent; box-shadow: none; }
-.appearance-box { width: 342px; padding: 21px; }
+.appearance-box { width: 342px; padding: 21px; max-height: calc(100vh - 40px); overflow-y: auto; }
 .appearance-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
 .appearance-header h3 { margin: 0; font-size: 18px; font-weight: 650; flex:1; }
 .appearance-row { display:flex; align-items:center; justify-content:space-between; gap:20px; min-height:42px; }
@@ -1538,6 +1538,13 @@ body.is-display-off .fan-rotor, body.is-display-off .fan-light, body.is-display-
 .appearance-motion-title, .appearance-motion-detail { display: block; }
 .appearance-motion-title { font-size: 13px; font-weight: 550; }
 .appearance-motion-detail { margin-top: 4px; color: var(--ink-faint); font-size: 11px; line-height: 1.4; }
+.startup-copy { min-width: 0; }
+.startup-row .rocker { flex-shrink: 0; }
+.startup-row[data-error="true"] .appearance-motion-detail { color: var(--danger); }
+.startup-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.settings-link { border: 0; padding: 7px 0 0; background: none; color: var(--ink-dim); font: inherit; font-size: 11px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.settings-link:hover { color: var(--ink); }
+.settings-link:focus-visible { outline: 2px solid #738ca7; outline-offset: 3px; border-radius: 2px; }
 :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: #191b20; --surface: #24272e; --surface-hi: #30343b; --surface-lo: #17191e; --well: #1d2026;
