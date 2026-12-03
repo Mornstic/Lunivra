@@ -7,7 +7,6 @@
   --choice-edge: rgba(108,129,150,.27);
   --command-surface: rgba(255,255,255,.5);
   --command-edge: rgba(94,108,126,.13);
-  --range-band: #7c8996;
 }
 :root[data-theme="dark"] {
   --choice-surface: rgba(255,255,255,.025);
@@ -16,7 +15,6 @@
   --choice-edge: rgba(185,210,231,.24);
   --command-surface: rgba(255,255,255,.055);
   --command-edge: rgba(213,226,237,.13);
-  --range-band: #aab9c9;
 }
 
 /* A compact light study accompanies state; the choices remain the work area. */
@@ -118,12 +116,6 @@ body.is-inactive .zone-action.is-identifying svg, body.is-display-off .zone-acti
 .modal-save:disabled, .modal-cancel:disabled { opacity:.45; cursor:default; }
 #confirmManageBtn.is-destructive { color:#fff; background:#b83b43; border:1px solid rgba(109,20,27,.16); }
 #confirmManageBtn.is-destructive:hover { background:#a8333b; }
-
-/* Mixed values retain a drag affordance and an honest range, not a fake mean. */
-:root .master-range.is-mixed::-webkit-slider-runnable-track, :root .mini-range.is-mixed::-webkit-slider-runnable-track {
-  background:linear-gradient(to right,rgba(125,140,155,.22) 0%,rgba(125,140,155,.22) var(--mix-min),var(--range-band) var(--mix-min),var(--range-band) var(--mix-max),rgba(125,140,155,.22) var(--mix-max),rgba(125,140,155,.22) 100%);
-}
-:root .master-range.is-mixed::-webkit-slider-thumb, :root .mini-range.is-mixed::-webkit-slider-thumb { opacity:1; width:19px; height:19px; margin-top:-7.5px; border:1.5px solid var(--range-band); background:linear-gradient(var(--range-band),var(--range-band)) center/7px 1.5px no-repeat,var(--choice-active); box-shadow:0 1px 4px rgba(20,35,50,.15); }
 
 /* A quiet command strip; editors keep only undo and power. */
 .dock { flex:0 0 48px; margin:8px 20px 12px; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; backdrop-filter:none; }

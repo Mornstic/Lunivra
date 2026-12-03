@@ -27,7 +27,7 @@ jobs:
             node --check $file
             if ($LASTEXITCODE -ne 0) { throw "JavaScript syntax check failed: $file" }
           }
-          foreach ($test in @('scene_memory', 'scene_library', 'scene_catalog', 'scene_scroll', 'select_menu', 'service_settings')) {
+          foreach ($test in @('scene_memory', 'scene_library', 'scene_catalog', 'scene_scroll', 'select_menu', 'service_settings', 'theme_controls')) {
             node "tools/test_$test.js"
             if ($LASTEXITCODE -ne 0) { throw "JavaScript regression failed: $test" }
           }

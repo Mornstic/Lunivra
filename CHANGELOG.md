@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-beta.9
+
+- Give brightness and speed controls one thin-track, solid white-thumb design in both appearances. Mixed device values stay explicit in the range readout and accessible description until adjusted.
+- Remove the competing mixed-slider appearance and match scene caption size, spacing and selected weight between light and dark themes.
+- Add Chromium native range-shadow checks for mixed, uniform and disabled states to Windows CI. Review 16 paired UI states across the main screens, menus and dialogs.
+- Retain all 22 scenes, favorites, lighting commands, calibration, startup recovery and display sync.
+
 ## 1.0.0-beta.8
 
 - Expand the collection to 22 scenes with Bamboo Shade, Glacier, Iris, Terracotta, Crimson Moon, Tides, Fireflies and Milky Way. Three new breathing scenes use the existing hardware mode and shared colour output.
