@@ -10,10 +10,18 @@
     { id: "forest_calm", name: "林间", mode: "static" },
     { id: "afterglow", name: "晚霞", mode: "static" },
     { id: "blue_hour", name: "蓝调时刻", mode: "static" },
-    { id: "celadon", name: "青瓷", mode: "static" },
-    { id: "sakura", name: "樱雪", mode: "static" },
-    { id: "sand", name: "砂金", mode: "static" },
-    { id: "aurora", name: "极光", mode: "breathing" },
+    { id: "celadon", name: "青瓷", mode: "static", requiresPalette: true },
+    { id: "sakura", name: "樱雪", mode: "static", requiresPalette: true },
+    { id: "sand", name: "砂金", mode: "static", requiresPalette: true },
+    { id: "aurora", name: "极光", mode: "breathing", requiresPalette: true },
+    { id: "bamboo", name: "竹影", mode: "static", requiresPalette: true },
+    { id: "glacier", name: "冰川", mode: "static", requiresPalette: true },
+    { id: "iris", name: "鸢尾", mode: "static", requiresPalette: true },
+    { id: "terracotta", name: "陶土", mode: "static", requiresPalette: true },
+    { id: "crimson_moon", name: "绯月", mode: "static", requiresPalette: true },
+    { id: "tide", name: "潮汐", mode: "breathing", requiresPalette: true },
+    { id: "firefly", name: "萤火", mode: "breathing", requiresPalette: true },
+    { id: "starlit", name: "星河", mode: "breathing", requiresPalette: true },
   ];
 
   const SWATCHES = [
@@ -807,6 +815,11 @@
   }
 
   function sceneArtSvg(preset, custom = false) {
+    const seasonalArtwork = {"bamboo":[0,0],"glacier":[1,0],"iris":[0,1],"terracotta":[1,1],"crimson_moon":[0,2],"tide":[1,2],"firefly":[0,3],"starlit":[1,3]};
+    if (!custom && seasonalArtwork[preset.id]) {
+      const [col,row] = seasonalArtwork[preset.id];
+      return `<svg viewBox="0 0 543 327" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="assets/scene-atlas-4.webp" x="${-col*543}" y="${-row*362-17}" width="1086" height="1448"/></svg>`;
+    }
     const sceneArtwork = {celadon:[0,0], sakura:[1,0], sand:[0,1], aurora:[1,1]};
     if (!custom && sceneArtwork[preset.id]) {
       const [col,row] = sceneArtwork[preset.id];
@@ -860,7 +873,7 @@
   }
 
   function sceneSupported(id) {
-    return !["celadon", "sakura", "sand", "aurora"].includes(id)
+    return !BUILTIN_PRESETS.find(preset => preset.id === id)?.requiresPalette
       || !!state.data?.scene_palettes?.some(palette => palette.id === id);
   }
 
@@ -985,7 +998,7 @@
       row.appendChild(tile);
     };
 
-    const curatedOrder = ["celadon", "sakura", "afterglow", "sand", "aurora", "blue_hour", "moonlight", "amber_warm", "ocean_static", "mist_dawn", "forest_calm", "cyber_duo", "wave_rainbow", "prism_wave"];
+    const curatedOrder = ["bamboo", "glacier", "iris", "terracotta", "crimson_moon", "tide", "firefly", "starlit", "celadon", "sakura", "afterglow", "sand", "aurora", "blue_hour", "moonlight", "amber_warm", "ocean_static", "mist_dawn", "forest_calm", "cyber_duo", "wave_rainbow", "prism_wave"];
     curatedOrder.map((id) => BUILTIN_PRESETS.find((preset) => preset.id === id)).filter(Boolean).forEach((preset) => makeTile(preset, false));
     customs.forEach((preset) => makeTile(preset, true));
 
@@ -1007,12 +1020,16 @@
     const signature = JSON.stringify([state.activePreset, customs, available, state.data?.scene_palettes]);
     if (row._sceneSignature !== signature) populateSceneCollection(row, customs, available, signature, false);
     const library = $("sceneLibraryGrid");
-    if (!$("sceneLibraryModal").classList.contains("hidden") && library._sceneSignature !== signature) {
+    const rebuildLibrary = !$("sceneLibraryModal").classList.contains("hidden") && library._sceneSignature !== signature;
+    const libraryScrollTop = library.scrollTop;
+    if (rebuildLibrary) {
       populateSceneCollection(library, customs, available, signature, true);
     }
     if (state.sceneApplying) reflectScenePending();
     updateSceneNavigation();
     sceneLibrary?.refresh({ activeId: state.activePreset, palettes: state.data?.scene_palettes || [] });
+    // Restore after captions and category visibility have restored the list height.
+    if (rebuildLibrary) library.scrollTop = libraryScrollTop;
   }
 
   /* ================= master brightness & rows ================= */

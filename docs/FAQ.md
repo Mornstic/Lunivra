@@ -79,3 +79,7 @@ OpenRGB 自己也能在开机、唤醒和休眠时加载配置。两套规则同
 | 颜色与屏幕看起来不同 | 查看[颜色输出说明](COLOR.md)；不同灯珠和设备不保证使用同一校准 |
 
 [OpenRGB 官方下载](https://openrgb.org/releases.html) · [上游安装选项](https://github.com/CalcProgrammer1/OpenRGB/blob/master/scripts/build-msi.ps1) · [OpenRGB 官方设备支持](https://openrgb.org/devices.html)。本机服务启停与设备验证范围见[发行说明](RELEASE_NOTES.md)，本版没有将服务重启测试宣称为 Windows 冷启动验收。
+
+## 远程或虚拟屏开启时，也会恢复灯光吗？
+
+随屏关灯跟随 Windows 的亮屏与熄屏通知，目前不区分物理屏和虚拟屏。远程或虚拟屏若使 Windows 报告亮屏，自动熄灭的灯光也可能恢复；手动关灯不会因此自动打开。需要独立于屏幕状态时，可以关闭“随屏关灯”。

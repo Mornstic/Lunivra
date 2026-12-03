@@ -9,6 +9,14 @@
     mist_dawn:['nature','雾蓝 · 云白'], forest_calm:['nature','松绿 · 叶绿'], afterglow:['warm','杏桃 · 淡紫'],
     blue_hour:['nature','靛蓝 · 蓝紫'], cyber_duo:['flow','雾蓝 · 淡紫'], wave_rainbow:['flow','波浪 · 光谱'], prism_wave:['flow','虹彩 · 光谱'],
     celadon:['nature','青绿 · 月白'], sakura:['warm','雾粉 · 霜白'], sand:['warm','香槟 · 银灰'], aurora:['flow','薄荷 · 鸢紫'],
+    bamboo:['nature','竹青 · 米白'],
+    glacier:['nature','冰蓝 · 霜白'],
+    iris:['warm','鸢紫 · 珠白'],
+    terracotta:['warm','陶红 · 奶杏'],
+    crimson_moon:['warm','绯红 · 藕粉'],
+    tide:['flow','海青 · 银蓝'],
+    firefly:['flow','萤绿 · 浅金'],
+    starlit:['flow','星蓝 · 雾紫'],
   };
   const FAVORITES_KEY = 'lunivra.scene-favorites.v1';
 

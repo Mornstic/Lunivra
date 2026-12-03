@@ -10,11 +10,11 @@
   <a href="#get-started"><img src="docs/images/badges/sdk.svg" alt="OpenRGB SDK v6" /></a>
   <a href="LICENSE"><img src="docs/images/badges/license.svg" alt="MIT license" /></a>
   <a href="https://github.com/Mornstic/Lunivra/actions/workflows/windows.yml"><img src="https://github.com/Mornstic/Lunivra/actions/workflows/windows.yml/badge.svg?branch=main" alt="Windows build" /></a>
-  <a href="https://github.com/Mornstic/Lunivra/releases/tag/v1.0.0-beta.7"><img src="docs/images/badges/status.svg" alt="Beta release" /></a>
+  <a href="https://github.com/Mornstic/Lunivra/releases/tag/v1.0.0-beta.8"><img src="docs/images/badges/status.svg" alt="Beta release" /></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Mornstic/Lunivra/releases/tag/v1.0.0-beta.7">Download Windows Beta</a> ·
+  <a href="https://github.com/Mornstic/Lunivra/releases/tag/v1.0.0-beta.8">Download Windows Beta</a> ·
   <a href="#get-started">Get started</a> ·
   <a href="docs/FAQ.en.md">FAQ</a> ·
   <a href="docs/SCENES.md">Scenes</a> ·
@@ -27,22 +27,22 @@ Lunivra controls compatible lighting through a local OpenRGB SDK server. Choose 
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/light.png?v=beta7" alt="Lunivra light appearance with scenes, device groups and brightness" width="100%" /></td>
-    <td width="50%"><img src="docs/images/dark.png?v=beta7" alt="Lunivra dark appearance with the same controls" width="100%" /></td>
+    <td width="50%"><img src="docs/images/light.png?v=beta8" alt="Lunivra light appearance with scenes, device groups and brightness" width="100%" /></td>
+    <td width="50%"><img src="docs/images/dark.png?v=beta8" alt="Lunivra dark appearance with the same controls" width="100%" /></td>
   </tr>
   <tr><td align="center">Light</td><td align="center">Dark</td></tr>
 </table>
 
-<p align="center"><sub>Beta 7 UI shown with fixed example data. The case and lighting are illustrative; physical fan RPM is not read. The application UI is in Simplified Chinese.</sub></p>
+<p align="center"><sub>Beta 8 UI shown with fixed example data. The case and lighting are illustrative; physical fan RPM is not read. The application UI is in Simplified Chinese.</sub></p>
 
-> **1.0.0-beta.7** · A portable Windows x64 Beta. OpenRGB SDK v6 and WebView2 Runtime are required separately. Local visual adjustment has been retained; other hardware remains unverified.
+> **1.0.0-beta.8** · A portable Windows x64 Beta. OpenRGB SDK v6 and WebView2 Runtime are required separately. Local visual adjustment has been retained; other hardware remains unverified.
 
 ## A scene for the moment
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/scenes-light-beta7.png" alt="Light scene collection with mood filters and favorites" width="100%" /></td>
-    <td width="50%"><img src="docs/images/scenes-dark-beta7.png" alt="Dark scene collection with the active lighting scene" width="100%" /></td>
+    <td width="50%"><img src="docs/images/scenes-light-beta8.png" alt="Light scene collection with mood filters and favorites" width="100%" /></td>
+    <td width="50%"><img src="docs/images/scenes-dark-beta8.png" alt="Dark scene collection with the active lighting scene" width="100%" /></td>
   </tr>
   <tr><td align="center">Browse by mood</td><td align="center">Keep your favorites</td></tr>
 </table>
@@ -51,7 +51,7 @@ Covers express atmosphere; color dots show motherboard and memory target colors.
 
 ## Everyday lighting, fewer steps
 
-- **One-click scenes.** Explore 14 atmospheres, including Celadon, Sakura, Sand and Aurora, or save your own lighting.
+- **One-click scenes.** Explore 22 atmospheres, with eight new directions including Bamboo Shade, Glacier, Iris and Milky Way, or save your own lighting.
 - **Keep your favorites.** Browse by mood, keep switching without leaving the collection, and retain favorites after reopening the window.
 - **Grouped controls.** Link the whole case or adjust motherboard/fans and memory separately, using the modes and parameters your devices expose.
 - **Find the right interface.** Flash to identify it, rename it, or hide unused interfaces from the control page.
@@ -79,7 +79,7 @@ OpenRGB, drivers and the SDK service are not bundled. The server must support pr
 
 ### 2. Download and open Lunivra
 
-Download `Lunivra-1.0.0-beta.7-windows-x64.zip` from the [release page](https://github.com/Mornstic/Lunivra/releases/tag/v1.0.0-beta.7), extract it and run `Lunivra.exe`. This is an unsigned portable package; keep the included license notices with it. If needed, install the [Microsoft WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
+Download `Lunivra-1.0.0-beta.8-windows-x64.zip` from the [release page](https://github.com/Mornstic/Lunivra/releases/tag/v1.0.0-beta.8), extract it and run `Lunivra.exe`. This is an unsigned portable package; keep the included license notices with it. If needed, install the [Microsoft WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
 
 <details>
 <summary>Build from source</summary>
@@ -107,8 +107,8 @@ When Settings says **系统后台已启用，无需打开界面**, setup is comp
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/settings-recovery-beta7.png" alt="Beta 7 example Settings: system recovery enabled, last-state startup lighting and display sync" width="100%" /></td>
-    <td width="50%"><img src="docs/images/settings-menu-beta7.png" alt="Beta 7 example dark Settings with the shared Light, Dark and System appearance menu" width="100%" /></td>
+    <td width="50%"><img src="docs/images/settings-recovery-beta8.png" alt="Beta 8 example Settings: system recovery enabled, last-state startup lighting and display sync" width="100%" /></td>
+    <td width="50%"><img src="docs/images/settings-menu-beta8.png" alt="Beta 8 example dark Settings with the shared Light, Dark and System appearance menu" width="100%" /></td>
   </tr>
   <tr><td align="center">System recovery · No UI login startup</td><td align="center">Shared menus · Light, dark and system</td></tr>
 </table>

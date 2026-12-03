@@ -97,7 +97,19 @@ const SCENE_PALETTES: &[ScenePalette] = &[
     ScenePalette { id: "sakura", board_color: "#E6ABC4", ram_color: "#EEE4EE", board_brightness_pct: 52, ram_brightness_pct: 62 },
     ScenePalette { id: "sand", board_color: "#DAB58D", ram_color: "#DADFE7", board_brightness_pct: 56, ram_brightness_pct: 63 },
     ScenePalette { id: "aurora", board_color: "#45D7A8", ram_color: "#877BE7", board_brightness_pct: 54, ram_brightness_pct: 62 },
+    ScenePalette { id: "bamboo", board_color: "#9CB69A", ram_color: "#DEE2CA", board_brightness_pct: 48, ram_brightness_pct: 58 },
+    ScenePalette { id: "glacier", board_color: "#82C6DE", ram_color: "#E3ECF1", board_brightness_pct: 50, ram_brightness_pct: 62 },
+    ScenePalette { id: "iris", board_color: "#AA97CF", ram_color: "#DDD3EC", board_brightness_pct: 45, ram_brightness_pct: 58 },
+    ScenePalette { id: "terracotta", board_color: "#CE866F", ram_color: "#E8C8AB", board_brightness_pct: 48, ram_brightness_pct: 60 },
+    ScenePalette { id: "crimson_moon", board_color: "#C9627A", ram_color: "#D6ADB8", board_brightness_pct: 38, ram_brightness_pct: 52 },
+    ScenePalette { id: "tide", board_color: "#54AAB1", ram_color: "#ADCED9", board_brightness_pct: 42, ram_brightness_pct: 56 },
+    ScenePalette { id: "firefly", board_color: "#B6C778", ram_color: "#E7CE92", board_brightness_pct: 42, ram_brightness_pct: 56 },
+    ScenePalette { id: "starlit", board_color: "#7089C9", ram_color: "#BEB3DD", board_brightness_pct: 32, ram_brightness_pct: 48 },
 ];
+
+fn is_breathing_scene(id: &str) -> bool {
+    matches!(id, "cyber_duo" | "aurora" | "tide" | "firefly" | "starlit")
+}
 
 fn scene_palette(id: &str) -> Option<&'static ScenePalette> {
     SCENE_PALETTES.iter().find(|palette| palette.id == id)
@@ -636,7 +648,7 @@ fn apply_builtin_scene(client: &mut OpenRgbClient, controller: &ControllerInfo, 
             let brightness = if is_ram { 0 } else { selected.brightness_max };
             require_ack(client.send_update_mode(controller.id, &selected, brightness, &[]), "设备未接受灯效")
         }
-        "ocean_static" | "moonlight" | "amber_warm" | "mist_dawn" | "forest_calm" | "afterglow" | "blue_hour" | "celadon" | "sakura" | "sand" => {
+        _ if scene_palette(preset_id).is_some() && !is_breathing_scene(preset_id) => {
             let palette = scene_palette(preset_id).ok_or_else(|| "未找到场景配色".to_string())?;
             let hex = if is_ram { palette.ram_color } else { palette.board_color };
             let board_pct = palette.board_brightness_pct;
@@ -649,7 +661,7 @@ fn apply_builtin_scene(client: &mut OpenRgbClient, controller: &ControllerInfo, 
             let dim = if uses_software_ram_dimming(controller,mode) { ram_dim } else { 100 };
             write_target_mode(client,controller,mode,native_brightness,hex,dim)
         }
-        "cyber_duo" | "aurora" => {
+        _ if is_breathing_scene(preset_id) => {
             let mode = preset_mode(controller, "Breathing")?;
             ensure_exit_entire_device(client, controller, mode.flags)?;
             let mut selected = mode.clone();
@@ -660,7 +672,7 @@ fn apply_builtin_scene(client: &mut OpenRgbClient, controller: &ControllerInfo, 
             let palette = scene_palette(preset_id).ok_or_else(|| "未找到场景配色".to_string())?;
             let color = if is_ram { palette.ram_color } else { palette.board_color };
             let bri = if mode.color_mode == COLOR_MODE_MODE_SPECIFIC { selected.brightness_max } else { selected.brightness };
-            let (bri, dim) = if preset_id == "aurora" {
+            let (bri, dim) = if preset_id != "cyber_duo" {
                 let pct = if is_ram { palette.ram_brightness_pct } else { palette.board_brightness_pct };
                 let native = if (selected.flags & MODE_FLAG_HAS_BRIGHTNESS) != 0 {
                     pct_to_bri(pct, selected.brightness_min, selected.brightness_max)
@@ -905,7 +917,7 @@ pub fn apply_preset(preset_id: String) -> Result<StudioStateDto, String> {
         return Ok(reported_state("scene", results));
     }
 
-    if !["wave_rainbow", "prism_wave", "ocean_static", "moonlight", "amber_warm", "cyber_duo", "mist_dawn", "forest_calm", "afterglow", "blue_hour", "celadon", "sakura", "sand", "aurora"].contains(&preset_id.as_str()) {
+    if !["wave_rainbow", "prism_wave"].contains(&preset_id.as_str()) && scene_palette(&preset_id).is_none() {
         return Err("未找到该场景".into());
     }
 
@@ -921,7 +933,7 @@ pub fn apply_preset(preset_id: String) -> Result<StudioStateDto, String> {
         for c in &live {
             let outcome = apply_builtin_scene(client, c, &preset_id);
             if outcome.is_ok() && is_ram_controller(c) {
-                let mode_name = if matches!(preset_id.as_str(), "cyber_duo" | "aurora") { "Breathing" } else { "Static" };
+                let mode_name = if is_breathing_scene(&preset_id) { "Breathing" } else { "Static" };
                 if c.modes.iter().any(|mode| mode.name.eq_ignore_ascii_case(mode_name) && mode.color_mode == COLOR_MODE_PER_LED) {
                     let dim = scene_palette(&preset_id).map(|palette| palette.ram_brightness_pct);
                     if let Some(dim) = dim { dim_updates.push((c.id, dim)); }
@@ -1364,7 +1376,7 @@ mod tests {
         let palettes = scene_palettes();
         let ids: std::collections::HashSet<_> = palettes.iter().map(|p| p.id.as_str()).collect();
         assert_eq!(ids.len(), palettes.len());
-        for id in ["celadon", "sakura", "sand", "aurora"] {
+        for id in ["celadon", "sakura", "sand", "aurora", "bamboo", "glacier", "iris", "terracotta", "crimson_moon", "tide", "firefly", "starlit"] {
             let palette = scene_palette(id).expect("new scene palette");
             let shown = palettes.iter().find(|p| p.id == id).expect("picker palette");
             assert_eq!(shown.board_color, palette.board_color);
@@ -1382,7 +1394,7 @@ mod tests {
 
     #[test]
     fn new_static_scenes_use_advertised_brightness_and_software_ram_dimming() {
-        for id in ["celadon", "sakura", "sand"] {
+        for id in ["celadon", "sakura", "sand", "bamboo", "glacier", "iris", "terracotta", "crimson_moon"] {
             let palette = scene_palette(id).unwrap();
             let mut board_mode = fixture_mode(0, "Static", MODE_FLAG_HAS_BRIGHTNESS, COLOR_MODE_MODE_SPECIFIC);
             board_mode.brightness_min = 20;
@@ -1411,32 +1423,38 @@ mod tests {
     }
 
     #[test]
-    fn aurora_uses_breathing_with_native_and_software_brightness() {
-        let palette = scene_palette("aurora").unwrap();
-        let mut board_mode = fixture_mode(0, "Breathing", MODE_FLAG_HAS_BRIGHTNESS | MODE_FLAG_HAS_SPEED, COLOR_MODE_MODE_SPECIFIC);
-        board_mode.brightness_min = 20;
-        board_mode.brightness_max = 220;
-        let board = fixture_controller(0, vec![board_mode]);
-        let (mut client, server) = mock_sdk(vec![0]);
-        apply_builtin_scene(&mut client, &board, "aurora").unwrap();
-        let packet = server.join().unwrap().pop().unwrap().1;
-        assert_eq!(mode_payload_brightness(&packet), 128);
+    fn new_breathing_scenes_use_advertised_native_and_software_brightness() {
+        for id in ["aurora", "tide", "firefly", "starlit"] {
+            let palette = scene_palette(id).unwrap();
+            let mut board_mode = fixture_mode(0, "Breathing", MODE_FLAG_HAS_BRIGHTNESS | MODE_FLAG_HAS_SPEED, COLOR_MODE_MODE_SPECIFIC);
+            board_mode.brightness_min = 20;
+            board_mode.brightness_max = 220;
+            let board = fixture_controller(0, vec![board_mode]);
+            let (mut client, server) = mock_sdk(vec![0]);
+            apply_builtin_scene(&mut client, &board, id).unwrap();
+            let packet = server.join().unwrap().pop().unwrap().1;
+            assert_eq!(mode_payload_brightness(&packet), 20 + u32::from(palette.board_brightness_pct) * 2);
 
-        let ram = fixture_controller(1, vec![fixture_mode(0, "Breathing", 0, COLOR_MODE_PER_LED)]);
-        let (mut client, server) = mock_sdk(vec![0, 0]);
-        apply_builtin_scene(&mut client, &ram, "aurora").unwrap();
-        let packets = server.join().unwrap();
-        assert_eq!(u32::from_le_bytes(packets[1].1[6..10].try_into().unwrap()),
-            color::encode_hex(&ram, palette.ram_color, 62));
+            let ram = fixture_controller(1, vec![fixture_mode(0, "Breathing", 0, COLOR_MODE_PER_LED)]);
+            let (mut client, server) = mock_sdk(vec![0, 0]);
+            apply_builtin_scene(&mut client, &ram, id).unwrap();
+            let packets = server.join().unwrap();
+            assert_eq!(u32::from_le_bytes(packets[1].1[6..10].try_into().unwrap()),
+                color::encode_hex(&ram, palette.ram_color, palette.ram_brightness_pct));
+        }
     }
+
 
     #[test]
-    fn aurora_rejects_missing_breathing_without_writing() {
-        let ram = fixture_controller(1, vec![fixture_mode(0, "Static", 0, COLOR_MODE_PER_LED)]);
-        let (mut client, server) = mock_sdk(vec![]);
-        assert!(apply_builtin_scene(&mut client, &ram, "aurora").is_err());
-        assert!(server.join().unwrap().is_empty());
+    fn new_breathing_scenes_reject_missing_mode_without_writing() {
+        for id in ["aurora", "tide", "firefly", "starlit"] {
+            let ram = fixture_controller(1, vec![fixture_mode(0, "Static", 0, COLOR_MODE_PER_LED)]);
+            let (mut client, server) = mock_sdk(vec![]);
+            assert!(apply_builtin_scene(&mut client, &ram, id).is_err());
+            assert!(server.join().unwrap().is_empty());
+        }
     }
+
 
     #[test]
     fn amber_scene_palette_matches_sdk_payloads_and_device_brightness_range() {

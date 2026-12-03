@@ -1,61 +1,45 @@
-# Lunivra 1.0.0-beta.7
+# Lunivra 1.0.0-beta.8
 
-**换一种心情，换一组灯光。**
+**让日常灯光，多几种心情。**
 
-## 更值得慢慢挑的场景
+## 八个新场景，二十二种氛围
 
-场景库扩展为 14 个氛围场景，新增 **青瓷、樱雪、砂金、极光**。按「自然、柔暖、流动」浏览，把喜欢的点亮心形收进「我的」；收藏会在重开窗口后保留。「我的」也包含自己保存的场景。
-
-选择后继续留在场景库，保留分类与浏览位置，方便接着比较。当前灯光和选中标记一起更新，需要调亮度或单独调整设备时，点击「查看灯光」即可。
+新增 **竹影、冰川、鸢尾、陶土、绯月、潮汐、萤火、星河**。从浅竹青、冰蓝和鸢紫，到温润陶红与低亮夜色；潮汐、萤火和星河使用设备原生呼吸模式。原有场景和收藏继续保留，仍可按自然、柔暖、流动浏览。
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Mornstic/Lunivra/v1.0.0-beta.7/docs/images/scenes-light-beta7.png" width="46%" alt="浅色场景库">
-  <img src="https://raw.githubusercontent.com/Mornstic/Lunivra/v1.0.0-beta.7/docs/images/scenes-dark-beta7.png" width="46%" alt="深色场景库">
+  <img src="https://raw.githubusercontent.com/Mornstic/Lunivra/v1.0.0-beta.8/docs/images/scenes-light-beta8.png" width="46%" alt="浅色场景库">
+  <img src="https://raw.githubusercontent.com/Mornstic/Lunivra/v1.0.0-beta.8/docs/images/scenes-dark-beta8.png" width="46%" alt="深色场景库">
 </p>
 
-配图使用固定示例数据展示实际前端。封面表达氛围，色点表示主板和内存的目标色；实物发光与屏幕示意可能不同。
+配图使用固定示例数据展示正式前端；封面表达氛围，色点表示主板和内存的目标配色。
 
-## 更协调的界面
+## 这一轮的小修整
 
-- 保留机箱预览，重新安排机箱、场景、亮度与设备设置的比例；原窗口内完整露出常用操作。
-- 精修深浅主题、分段选择、滑杆、菜单和文字层级，减轻深色银边与浮雕感。
-- 场景照片与调色面保持清晰，浮动导航保留适度透明感；减少透明度、强制颜色与键盘焦点继续有对应表现。
-- 收藏只保存界面偏好，不发送控灯指令、不增加后台轮询。持续调亮度时跳过未改变的场景 DOM，界面不再加载原来的 SVG 光学辅助脚本。
-
-新场景沿用现有统一颜色输出。极光使用设备支持的呼吸模式；不支持时会明确报告未应用。既有颜色校准、开机恢复和随屏关灯策略保留。
+- 修复场景库滚轮无法向下浏览的问题；标题与分类保持固定，切换场景保留位置。
+- 统一浅色和深色封面的比例，微调收藏按钮的点击区域、描边与反馈。
+- 8 张新封面共用约 269 KiB 的本地图集，无需联网；不增加轮询或持续渲染脚本。
+- 保留统一颜色输出、现有校准、开机恢复和随屏关灯逻辑。
 
 ## 下载与升级
 
 | 文件 | 用途 |
 | --- | --- |
-| `Lunivra-1.0.0-beta.7-windows-x64.zip` | Windows x64 便携程序，解压运行 `Lunivra.exe` |
-| `Lunivra-1.0.0-beta.7-source.zip` | 对应源码及许可 |
+| `Lunivra-1.0.0-beta.8-windows-x64.zip` | Windows x64 便携程序，解压运行 `Lunivra.exe` |
+| `Lunivra-1.0.0-beta.8-source.zip` | 对应源码和许可 |
 | `SHA256SUMS.txt` | 两个 ZIP 的 SHA-256 校验值 |
 
-退出旧界面后替换程序文件，保留原有配置与校准。**已启用开机恢复的用户，请在新版本设置中点击「更新后台服务」并完成 Windows 管理员授权。** 旧后台更新前，四个新场景会暂时不可用；已有场景仍能继续使用。更新界面不会自动启用或关闭开机恢复。
+退出旧界面后替换程序文件，保留原配置与校准。**已启用开机恢复的用户，请在设置中点击“更新后台服务”，完成 Windows 管理员授权。** 旧后台更新前，相应的新场景会暂时不可用；已有场景可继续使用。更新不会自动启用或关闭开机恢复。
 
-这是未签名的 Windows x64 Beta，界面为简体中文。需要独立的 OpenRGB SDK v6 和 WebView2 Runtime；不捆绑驱动。程序包的 `release.json` 记录版本、源码提交和构建来源，随包保留依赖许可。
+需要独立运行的 OpenRGB SDK v6 和 WebView2 Runtime。本包未签名，不捆绑 OpenRGB、驱动或个人校色文件。系统后台就绪前的上电灯效由设备固件决定。
 
-## 验证与边界
+## 验证范围
 
-- 隔离 Rust 测试：47 项通过，2 项硬件测试默认跳过；新场景验证了模式、原生亮度和内存软件亮度的 SDK 指令。
-- 正式前端的隔离交互检查：26 项，包括分类、收藏跨窗口重载、保存失败、连续切换、旧后台兼容、键盘、深浅主题和窄窗口。
-- 菜单回归 17 项、服务设置回归 15 项通过。Windows CI 对发布提交执行检查、测试、构建与许可打包。
-
-本轮未逐一对四个新场景做实物目视校色，也未进行 Windows 重启或设备 Flash 写入。其他硬件兼容性仍待验证；短时前端空闲检查不替代原生 GPU 或长期常驻测量，历史性能数据保留原有测试范围。
+47 项隔离 Rust 测试通过，2 项硬件测试默认跳过；新场景检查了实际 SDK 指令的模式、颜色、原生亮度和内存软件亮度。正式前端通过 38 项隔离交互检查，并另测浅深主题与两种窗口尺寸下的真实 Chromium 滚轮输入。界面截图使用示例数据；新增配色仍需实物目视确认。
 
 ---
 
-## English
+**Eight new scenes. A collection that feels better to browse.**
 
-**A new mood, a different light.**
+Beta 8 expands Lunivra to 22 scenes with Bamboo Shade, Glacier, Iris, Terracotta, Crimson Moon, Tides, Fireflies and Milky Way. It fixes collection wheel scrolling, preserves your position when changing scenes, matches cover proportions across appearances and refines favorite controls. The new local atlas adds about 269 KiB, with no polling or continuous rendering loop.
 
-Beta 7 brings a larger, more inviting scene collection with 14 atmospheres. **Celadon, Sakura, Sand and Aurora** join the existing scenes. Browse by mood, keep favorites in **我的**, and continue comparing scenes without leaving the collection or losing your scroll position. Favorites survive reopening the window and do not send lighting commands.
-
-The case illustration remains central, with a better balance between preview, scenes and controls. Light and dark surfaces, sliders, menus and typography receive a refinement pass. The floating selector keeps restrained translucency; images and exact color controls stay clear. Unchanged scene DOM is skipped during brightness adjustments, and the former SVG optical helper is no longer loaded.
-
-Download the Windows x64 portable ZIP, exit the old UI and replace the program files. Keep your configuration and calibration. **If boot recovery is enabled, open Settings and choose 更新后台服务 to update the Windows service.** The four new scenes remain unavailable until the connected backend provides their palette capabilities. Existing startup, display-linked lighting and color conversion policies are retained.
-
-The unsigned Beta requires OpenRGB SDK v6 and WebView2 Runtime separately. The UI remains in Simplified Chinese. Source and binary archives correspond to the same release commit; provenance and license notices are included.
-
-Validation includes 47 passing isolated Rust tests, 26 frontend integration checks, 17 menu checks and 15 service-settings checks. Two hardware tests are skipped by default. The four new palettes have not yet received individual physical color acceptance; screenshots use example data. No Windows reboot or hardware Flash write was performed, and historical performance measurements retain their original scope.
+Existing scenes, favorites, calibration and lighting lifecycle behavior are retained. If system recovery is enabled, update the background service in Settings after replacing the client. This unsigned Windows x64 Beta requires a separate OpenRGB SDK v6 server and WebView2. New palettes have protocol-level regression coverage and still need physical colour observation.

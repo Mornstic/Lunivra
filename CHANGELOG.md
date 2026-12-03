@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-beta.8
+
+- Expand the collection to 22 scenes with Bamboo Shade, Glacier, Iris, Terracotta, Crimson Moon, Tides, Fireflies and Milky Way. Three new breathing scenes use the existing hardware mode and shared colour output.
+- Fix wheel scrolling in the full scene collection and preserve the browsing position when choosing another scene. Add a real Chromium wheel-input regression to Windows CI.
+- Match cover proportions across light and dark appearances, refine favorite controls, and refresh the bilingual README imagery.
+- Keep all previous scenes, user favorites, calibration and lighting lifecycle behavior. The new eight-cover local atlas is approximately 269 KiB and adds no polling or rendering loop.
+
 ## 1.0.0-beta.7
 
 - Refine window surfaces, controls and layout in light and dark appearances; keep the case preview and all primary controls visible in the original window.

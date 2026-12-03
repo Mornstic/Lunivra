@@ -77,3 +77,7 @@ Disable: turn off **开机恢复灯光** first. This stops automatic recovery, r
 | LEDs differ from screen colours | See [colour notes](COLOR.md); calibration is device-dependent |
 
 [OpenRGB downloads](https://openrgb.org/releases.html) · [Upstream installer options](https://github.com/CalcProgrammer1/OpenRGB/blob/master/scripts/build-msi.ps1) · [Supported devices](https://openrgb.org/devices.html). See [release notes](RELEASE_NOTES.md) for actual test scope; a service restart is not a Windows cold-boot test.
+
+## Can a remote or virtual display restore the lights?
+
+Display sync follows Windows display-state notifications and currently does not distinguish physical and virtual displays. A remote or virtual display that makes Windows report an active display can restore lights previously turned off by display sync. Manual Off remains off. Disable display sync when lighting should be independent of display state.

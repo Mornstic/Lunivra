@@ -1,5 +1,11 @@
 # Lunivra design
 
+## Collection refinement (Beta 8)
+
+Eight additional photographic scenes widen the collection from 14 to 22 without adding navigation or settings. Warm clay, iris, pale bamboo, ice and three quiet breathing directions give the collection a broader palette while retaining its original scenes and identifiers. Target colours continue to come from the backend catalog.
+
+Light and dark collection covers now share one aspect ratio. The favorite action has a 28 px hit area with a restrained light surface rather than another blur layer. A bounded grid track keeps the header still and lets the list scroll natively; scene changes restore its position after captions and filtering are ready. Real wheel-input coverage checks both appearances and two window sizes.
+
 ## Scene exploration refinement (Beta 7)
 
 The approved direction keeps the case illustration while giving scene discovery more room. The home window retains its original size and exposes brightness, effect, colour and power controls without scrolling. The collection becomes a full browsing surface, with category filtering, local favorites and repeated selection without automatic dismissal. Nature photography is content; floating scope controls carry restrained material and the reading surfaces stay stable. `dist/interface.css` owns this surface refinement, and `dist/scene-library.js` owns collection decoration, filtering and favorite storage.
@@ -14,7 +20,7 @@ Lunivra is the working English brand. The application is a quiet desktop lightin
 
 The mark uses two nested light apertures. It appears as a small silhouette in the header and tray, a luminous shape on the application icon, and the subject of the effect page. `tools/gen_icons.py` generates the application and taskbar variants; the tray uses dark ink on light taskbars and light ink on dark taskbars.
 
-Inter carries the Latin wordmark and numerals; a local, renamed Noto Sans SC variable subset carries fixed Chinese UI text. This keeps intermediate weights consistent without relying on platform-synthesised bold; unusual user text falls back to Windows UI fonts. The subset is roughly 147 KB and generated from actual UI characters by `tools/subset_ui_font.py`. Titles have moderate weight, controls keep a compact readable scale, and secondary text is reserved for state or instructions that help someone act. The home title shows the verified scene or device mode instead of a generic heading.
+Inter carries the Latin wordmark and numerals; a local, renamed Noto Sans SC variable subset carries fixed Chinese UI text. This keeps intermediate weights consistent without relying on platform-synthesised bold; unusual user text falls back to Windows UI fonts. The subset is roughly 174 KiB and generated from actual UI characters by `tools/subset_ui_font.py`. Titles have moderate weight, controls keep a compact readable scale, and secondary text is reserved for state or instructions that help someone act. The home title shows the verified scene or device mode instead of a generic heading.
 
 Base materials use porcelain (`#f8f6f4`), graphite (`#252a32`), silver (`#dce6ef`), and muted blue (`#91b8e0`). Device and scene colours come from the actual target values, not this brand palette. Colour editors remain exact and have no glass filter over their colour surfaces. The abstract effect study keeps its outer and inner light colours separate rather than blending them into a new target colour. It does not simulate measured light, hardware timing or RPM.
 
