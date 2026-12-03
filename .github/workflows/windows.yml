@@ -23,16 +23,14 @@ jobs:
         run: rustup default stable
       - name: Verify JavaScript syntax
         run: |
-          node --check dist/app.js
-          node --check dist/glass-optics.js
-          node --check dist/select-menu.js
-          node --check dist/scene-library.js
-          node tools/test_scene_memory.js
-          node tools/test_scene_library.js
-          node tools/test_scene_catalog.js
-          node tools/test_scene_scroll.js
-          node tools/test_select_menu.js
-          node tools/test_service_settings.js
+          foreach ($file in @('dist/app.js', 'dist/glass-optics.js', 'dist/select-menu.js', 'dist/scene-library.js')) {
+            node --check $file
+            if ($LASTEXITCODE -ne 0) { throw "JavaScript syntax check failed: $file" }
+          }
+          foreach ($test in @('scene_memory', 'scene_library', 'scene_catalog', 'scene_scroll', 'select_menu', 'service_settings')) {
+            node "tools/test_$test.js"
+            if ($LASTEXITCODE -ne 0) { throw "JavaScript regression failed: $test" }
+          }
       - name: Validate dependency license collection
         shell: pwsh
         run: |
