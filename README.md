@@ -10,11 +10,11 @@
   <a href="#get-started"><img src="docs/images/badges/sdk.svg" alt="OpenRGB SDK v6" /></a>
   <a href="LICENSE"><img src="docs/images/badges/license.svg" alt="MIT license" /></a>
   <a href="https://github.com/Mornstic/Lunivra/actions/workflows/windows.yml"><img src="https://github.com/Mornstic/Lunivra/actions/workflows/windows.yml/badge.svg?branch=main" alt="Windows build" /></a>
-  <a href="https://github.com/Mornstic/Lunivra/releases/tag/v1.0.0-beta.6"><img src="docs/images/badges/status.svg" alt="Beta release" /></a>
+  <a href="https://github.com/Mornstic/Lunivra/releases/tag/v1.0.0-beta.7"><img src="docs/images/badges/status.svg" alt="Beta release" /></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Mornstic/Lunivra/releases/tag/v1.0.0-beta.6">下载 Windows Beta</a> ·
+  <a href="https://github.com/Mornstic/Lunivra/releases/tag/v1.0.0-beta.7">下载 Windows Beta</a> ·
   <a href="#get-started">开始使用</a> ·
   <a href="docs/FAQ.md">使用问答</a> ·
   <a href="docs/SCENES.md">场景与配色</a> ·
@@ -27,19 +27,32 @@ Lunivra 通过本机 OpenRGB SDK 控制兼容设备的灯光。选一个场景�
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/light.png?v=beta6" alt="Lunivra 浅色界面：场景、设备分组和亮度控制" width="100%" /></td>
-    <td width="50%"><img src="docs/images/dark.png?v=beta6" alt="Lunivra 深色界面：同一套场景与控制" width="100%" /></td>
+    <td width="50%"><img src="docs/images/light.png?v=beta7" alt="Lunivra 浅色界面：场景、设备分组和亮度控制" width="100%" /></td>
+    <td width="50%"><img src="docs/images/dark.png?v=beta7" alt="Lunivra 深色界面：同一套场景与控制" width="100%" /></td>
   </tr>
   <tr><td align="center">浅色</td><td align="center">深色</td></tr>
 </table>
 
-<p align="center"><sub>Beta 6 已安装版本的实际界面，读取本机三台设备。机箱为示意，不读取真实风扇转速。</sub></p>
+<p align="center"><sub>固定示例数据展示 Beta 7 界面。机箱和灯光为示意，不读取真实风扇转速。</sub></p>
 
-> **1.0.0-beta.6** · Windows x64 便携版。需要独立运行的 OpenRGB SDK v6 和 WebView2 Runtime；本机配色已按目视效果收敛，其他设备仍需验证。
+> **1.0.0-beta.7** · Windows x64 便携版。需要独立运行的 OpenRGB SDK v6 和 WebView2 Runtime；本机配色已按目视效果收敛，其他设备仍需验证。
+
+## 换一种心情
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/scenes-light-beta7.png" alt="浅色场景库：按氛围浏览并收藏灯光" width="100%" /></td>
+    <td width="50%"><img src="docs/images/scenes-dark-beta7.png" alt="深色场景库：当前场景与收藏入口" width="100%" /></td>
+  </tr>
+  <tr><td align="center">按氛围挑选</td><td align="center">把喜欢的留在“我的”</td></tr>
+</table>
+
+封面表达氛围，色点表示主板与内存的目标配色。新场景沿用现有颜色输出层；实物效果仍受灯珠、设备和校准影响。
 
 ## 日常灯光，几步就好
 
-- **一键场景** — 从月白、琥珀到林间、晚霞，选择预设，也能保存当前灯光为自己的场景。
+- **一键场景** — 14 个氛围场景，新增青瓷、樱雪、砂金与极光；按自然、柔暖、流动挑选，也能保存自己的灯光。
+- **收藏与试换** — 喜欢的场景收进“我的”，重开窗口仍保留；连续切换时留在列表里，方便比较。
 - **分组微调** — 整机联动，或单独选择主板与风扇、内存；只显示设备支持的灯效与参数。
 - **找到对应接口** — 闪灯定位后重命名接口，隐藏控制页面中不使用的接口。
 - **随屏关灯** — Windows 熄屏时保存并关灯，亮屏后恢复；也可以暂停自动联动。
@@ -66,7 +79,7 @@ Lunivra 不附带 OpenRGB、设备驱动或 SDK 服务。服务端必须支持�
 
 ### 2. 下载并打开 Lunivra
 
-在[发行页面](https://github.com/Mornstic/Lunivra/releases/tag/v1.0.0-beta.6)下载 `Lunivra-1.0.0-beta.6-windows-x64.zip`，解压后运行 `Lunivra.exe`。这是未签名便携包；基本使用直接运行，启用开机恢复时安装可选系统服务。保留随附的许可文件。Windows 未预装 Runtime 时，请先安装 [Microsoft WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。
+在[发行页面](https://github.com/Mornstic/Lunivra/releases/tag/v1.0.0-beta.7)下载 `Lunivra-1.0.0-beta.7-windows-x64.zip`，解压后运行 `Lunivra.exe`。这是未签名便携包；基本使用直接运行，启用开机恢复时安装可选系统服务。保留随附的许可文件。Windows 未预装 Runtime 时，请先安装 [Microsoft WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。
 
 <details>
 <summary>从源码构建</summary>
@@ -94,8 +107,8 @@ cargo build --locked --release --features tauri/custom-protocol --manifest-path 
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/settings-recovery-beta6.png" alt="Beta 6 设置：开机恢复灯光已启用，启动时恢复上次，随屏关灯开启" width="100%" /></td>
-    <td width="50%"><img src="docs/images/settings-menu-beta6.png" alt="Beta 6 深色设置：统一的外观下拉菜单，支持浅色、深色和跟随系统" width="100%" /></td>
+    <td width="50%"><img src="docs/images/settings-recovery-beta7.png" alt="Beta 7 设置示例：开机恢复灯光已启用，启动时恢复上次，随屏关灯开启" width="100%" /></td>
+    <td width="50%"><img src="docs/images/settings-menu-beta7.png" alt="Beta 7 深色设置示例：统一的外观下拉菜单，支持浅色、深色和跟随系统" width="100%" /></td>
   </tr>
   <tr><td align="center">系统后台 · 无需打开界面</td><td align="center">统一菜单 · 浅色、深色、跟随系统</td></tr>
 </table>

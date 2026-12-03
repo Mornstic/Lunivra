@@ -15,7 +15,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path)
     args = parser.parse_args()
-    inputs = [ROOT / "dist/app.js", ROOT / "dist/index.html", *sorted((ROOT / "src-tauri/src").glob("*.rs"))]
+    inputs = [*sorted((ROOT / "dist").glob("*.js")), ROOT / "dist/index.html", *sorted((ROOT / "src-tauri/src").glob("*.rs"))]
     text = ''.join(path.read_text(encoding="utf-8") for path in inputs)
     # Keep the actual UI's glyphs, punctuation and numerals. User-entered names
     # outside the subset use the normal platform font fallback.

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-beta.7
+
+- Refine window surfaces, controls and layout in light and dark appearances; keep the case preview and all primary controls visible in the original window.
+- Add a full scene collection with Nature, Warm, Flow and My filters, persistent local favorites and continuous browsing after scene selection.
+- Add Celadon, Sakura, Sand and Aurora scene directions through the existing colour-output pipeline. Disable these choices when the connected service has not yet supplied their palettes.
+- Add isolated favorite-storage and SDK-payload regressions. New scene colours still require physical observation; existing calibration is retained.
+
 ## 1.0.0-beta.6
 
 - Back up and hand off OpenRGB boot/resume/suspend profile triggers through the SDK, restoring owned flags on disable and preserving externally edited scene choices. Bound startup retries without a read/write feedback loop.

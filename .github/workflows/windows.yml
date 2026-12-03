@@ -26,7 +26,9 @@ jobs:
           node --check dist/app.js
           node --check dist/glass-optics.js
           node --check dist/select-menu.js
+          node --check dist/scene-library.js
           node tools/test_scene_memory.js
+          node tools/test_scene_library.js
           node tools/test_select_menu.js
           node tools/test_service_settings.js
       - name: Validate dependency license collection

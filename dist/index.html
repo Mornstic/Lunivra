@@ -6,6 +6,7 @@
   <title>Lunivra</title>
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="editor.css" />
+  <link rel="stylesheet" href="interface.css" />
 </head>
 <body data-screen="main">
   <div class="faceplate">
@@ -114,7 +115,7 @@
         <div class="section-line">
           <span class="section-label">场景</span>
           <span class="scene-scope">整机</span>
-          <button type="button" class="scene-library-link" id="allScenesBtn" aria-haspopup="dialog">全部</button>
+          <button type="button" class="scene-library-link" id="allScenesBtn" aria-haspopup="dialog">全部场景 <span aria-hidden="true">›</span></button>
           <button type="button" class="icon-key" id="addSceneBtn" aria-label="将当前灯光存为场景" title="将当前灯光存为场景">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           </button>
@@ -344,7 +345,20 @@
         <button type="button" class="appearance-close" id="closeSceneLibraryBtn" aria-label="关闭场景列表"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
       </div>
       <p class="scene-library-hint hidden" id="sceneLibraryHint">图片表达氛围。色点从左到右显示主板与内存的目标配色；实物光色可能因设备而异。</p>
+      <div class="gallery-current" aria-live="polite">
+        <span class="gallery-current-orb" aria-hidden="true"></span>
+        <span><small>正在使用</small><strong id="galleryCurrentName">正在读取</strong></span>
+        <button type="button" id="galleryBackBtn">查看灯光 <span aria-hidden="true">›</span></button>
+      </div>
+      <nav class="gallery-filters" aria-label="场景分类">
+        <button type="button" data-filter="all" aria-pressed="true">全部</button>
+        <button type="button" data-filter="nature" aria-pressed="false">自然</button>
+        <button type="button" data-filter="warm" aria-pressed="false">柔暖</button>
+        <button type="button" data-filter="flow" aria-pressed="false">流动</button>
+        <button type="button" data-filter="mine" aria-pressed="false">我的</button>
+      </nav>
       <div class="scene-library-grid" id="sceneLibraryGrid"></div>
+      <div class="gallery-empty hidden">点封面上的心形，留下喜欢的灯光。</div>
     </div>
   </div>
 
@@ -380,7 +394,7 @@
 
   <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
   <script src="select-menu.js"></script>
+  <script src="scene-library.js"></script>
   <script src="app.js"></script>
-  <script src="glass-optics.js"></script>
 </body>
 </html>

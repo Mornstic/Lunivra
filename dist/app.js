@@ -10,6 +10,10 @@
     { id: "forest_calm", name: "林间", mode: "static" },
     { id: "afterglow", name: "晚霞", mode: "static" },
     { id: "blue_hour", name: "蓝调时刻", mode: "static" },
+    { id: "celadon", name: "青瓷", mode: "static" },
+    { id: "sakura", name: "樱雪", mode: "static" },
+    { id: "sand", name: "砂金", mode: "static" },
+    { id: "aurora", name: "极光", mode: "breathing" },
   ];
 
   const SWATCHES = [
@@ -57,6 +61,8 @@
     manageReturnFocus: null,
     scroll: { modes: 0, scenes: 0 },
   };
+
+  let sceneLibrary = null;
 
   const hasTauri = !!(window.__TAURI__ && window.__TAURI__.core && window.__TAURI__.core.invoke);
 
@@ -801,6 +807,11 @@
   }
 
   function sceneArtSvg(preset, custom = false) {
+    const sceneArtwork = {celadon:[0,0], sakura:[1,0], sand:[0,1], aurora:[1,1]};
+    if (!custom && sceneArtwork[preset.id]) {
+      const [col,row] = sceneArtwork[preset.id];
+      return `<svg viewBox="0 0 768 448" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="assets/scene-atlas-3.webp" x="${-col*768}" y="${-row*512-32}" width="1536" height="1024"/></svg>`;
+    }
     const newArtwork = { mist_dawn: [0, 0], forest_calm: [1, 0], afterglow: [0, 1], blue_hour: [1, 1] };
     if (!custom && newArtwork[preset.id]) {
       const [col, row] = newArtwork[preset.id];
@@ -848,11 +859,16 @@
     $("sceneNextBtn").disabled = row.scrollLeft >= maxScroll - 1;
   }
 
+  function sceneSupported(id) {
+    return !["celadon", "sakura", "sand", "aurora"].includes(id)
+      || !!state.data?.scene_palettes?.some(palette => palette.id === id);
+  }
+
   function reflectScenePending() {
     const pending = state.sceneApplying;
     const available = !!state.data?.connected && !!state.data.controllers?.length;
     document.querySelectorAll(".scene-tile-main, .scene-tile.is-add, .tile-del").forEach((button) => {
-      button.disabled = !available || !!pending;
+      button.disabled = !available || !!pending || (button.classList.contains("scene-tile-main") && !sceneSupported(button.dataset.sceneId));
       if (button.classList.contains("scene-tile-main")) {
         const applying = !!pending && button.dataset.sceneId === pending;
         button.closest(".scene-tile")?.classList.toggle("is-applying", applying);
@@ -876,7 +892,8 @@
       main.type = "button";
       main.className = "scene-tile-main";
       main.dataset.sceneId = preset.id;
-      main.disabled = !available;
+      const supported = sceneSupported(preset.id);
+      main.disabled = !available || !supported;
       const behavior = custom ? customSceneBehavior(preset) : (preset.mode || "static");
       const sceneColors = custom ? customSceneColors(preset) : builtinSceneColors(preset);
       const sceneColor = sceneColors.front[0];
@@ -916,6 +933,10 @@
       name.className = "tile-name";
       name.textContent = preset.name;
       main.append(art, name);
+      if (available && !supported) {
+        main.title = "请在设置中更新系统后台，以使用此场景";
+        main.setAttribute("aria-label", `${preset.name}，更新系统后台后可用`);
+      }
       main.addEventListener("click", async () => {
         if (state.sceneApplying) return;
         const restoreFocus = document.activeElement === main;
@@ -930,7 +951,7 @@
           else clearPreset();
           renderAll(true);
           if (inLibrary && state.activePreset) {
-            closeSceneLibrary();
+            // Keep the collection open so another scene can be explored immediately.
             const selected = [...$("presetGrid").querySelectorAll(".scene-tile-main")].find((button) => button.dataset.sceneId === preset.id);
             selected?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
           }
@@ -964,7 +985,7 @@
       row.appendChild(tile);
     };
 
-    const curatedOrder = ["moonlight", "amber_warm", "ocean_static", "mist_dawn", "forest_calm", "afterglow", "blue_hour", "wave_rainbow", "prism_wave", "cyber_duo"];
+    const curatedOrder = ["celadon", "sakura", "afterglow", "sand", "aurora", "blue_hour", "moonlight", "amber_warm", "ocean_static", "mist_dawn", "forest_calm", "cyber_duo", "wave_rainbow", "prism_wave"];
     curatedOrder.map((id) => BUILTIN_PRESETS.find((preset) => preset.id === id)).filter(Boolean).forEach((preset) => makeTile(preset, false));
     customs.forEach((preset) => makeTile(preset, true));
 
@@ -983,7 +1004,7 @@
     const customs = (state.data && state.data.prefs && state.data.prefs.custom_presets) || [];
     const available = !!state.data?.connected && !!state.data.controllers?.length;
     // Slider updates shouldn't recreate the scene choices or remove their focus.
-    const signature = JSON.stringify([state.activePreset, customs, available]);
+    const signature = JSON.stringify([state.activePreset, customs, available, state.data?.scene_palettes]);
     if (row._sceneSignature !== signature) populateSceneCollection(row, customs, available, signature, false);
     const library = $("sceneLibraryGrid");
     if (!$("sceneLibraryModal").classList.contains("hidden") && library._sceneSignature !== signature) {
@@ -991,6 +1012,7 @@
     }
     if (state.sceneApplying) reflectScenePending();
     updateSceneNavigation();
+    sceneLibrary?.refresh({ activeId: state.activePreset, palettes: state.data?.scene_palettes || [] });
   }
 
   /* ================= master brightness & rows ================= */
@@ -2041,7 +2063,7 @@
     sceneLibraryModal.addEventListener("keydown", (event) => {
       if (event.key === "Escape") { event.preventDefault(); closeSceneLibrary(); return; }
       if (event.key !== "Tab") return;
-      const focusable = [...sceneLibraryModal.querySelectorAll("button:not(:disabled)")];
+      const focusable = [...sceneLibraryModal.querySelectorAll("button:not(:disabled)")].filter(button => button.offsetParent !== null);
       if (!focusable.length) return;
       if (event.shiftKey && document.activeElement === focusable[0]) { event.preventDefault(); focusable[focusable.length - 1].focus(); }
       else if (!event.shiftKey && document.activeElement === focusable[focusable.length - 1]) { event.preventDefault(); focusable[0].focus(); }
@@ -2486,6 +2508,7 @@
   }
 
   async function init() {
+    sceneLibrary = window.LunivraSceneLibrary.create({ notify: showToast });
     renderAppearance();
     // Bind once. A hidden screen cancels its animation, so per-navigation
     // once-listeners would remain attached when switching quickly or reducing motion.

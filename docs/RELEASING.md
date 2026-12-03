@@ -1,6 +1,6 @@
 # 发布准备
 
-当前版本：**1.0.0-beta.6，Windows x64 便携 Beta**。公开入口为 [Mornstic/Lunivra](https://github.com/Mornstic/Lunivra)，下载与变更见[发行页面](https://github.com/Mornstic/Lunivra/releases/tag/v1.0.0-beta.6)。构建状态以 [Windows CI](https://github.com/Mornstic/Lunivra/actions/workflows/windows.yml) 的实际记录为准。
+当前版本：**1.0.0-beta.7，Windows x64 便携 Beta**。公开入口为 [Mornstic/Lunivra](https://github.com/Mornstic/Lunivra)，下载与变更见[发行页面](https://github.com/Mornstic/Lunivra/releases/tag/v1.0.0-beta.7)。构建状态以 [Windows CI](https://github.com/Mornstic/Lunivra/actions/workflows/windows.yml) 的实际记录为准。
 
 ## 发布约定
 

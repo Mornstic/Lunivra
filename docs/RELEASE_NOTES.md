@@ -1,50 +1,61 @@
-# Lunivra 1.0.0-beta.6
+# Lunivra 1.0.0-beta.7
 
-**开机恢复交给系统，界面只在调灯时打开。**
+**换一种心情，换一组灯光。**
 
-## 开机之后，灯光自己恢复
+## 更值得慢慢挑的场景
 
-设置中的“登录时启动”升级为 **开机恢复灯光**。启用后，Windows 系统后台负责恢复灯光和随屏关灯，无需再让 Lunivra 界面登录自启。关闭最后一个窗口会退出界面进程，后台继续工作。
+场景库扩展为 14 个氛围场景，新增 **青瓷、樱雪、砂金、极光**。按「自然、柔暖、流动」浏览，把喜欢的点亮心形收进「我的」；收藏会在重开窗口后保留。「我的」也包含自己保存的场景。
 
-- **恢复上次**是默认选择，记住颜色、亮度和手动关灯。
-- **固定灯光**保存一份启动方案，日常调色不会替换它。
-- **随屏关灯**只做临时熄灭，亮屏后恢复，不覆盖主动关灯。
+选择后继续留在场景库，保留分类与浏览位置，方便接着比较。当前灯光和选中标记一起更新，需要调亮度或单独调整设备时，点击「查看灯光」即可。
 
-首次启用、更新或关闭系统服务时，按 Windows 提示完成管理员授权。后台未运行时可在设置中重试，版本不同时显示“更新后台服务”。安装成功并确认健康后，移除属于 Lunivra 的旧登录自启项；关闭后台时，将最新配置交回用户目录。
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Mornstic/Lunivra/v1.0.0-beta.7/docs/images/scenes-light-beta7.png" width="46%" alt="浅色场景库">
+  <img src="https://raw.githubusercontent.com/Mornstic/Lunivra/v1.0.0-beta.7/docs/images/scenes-dark-beta7.png" width="46%" alt="深色场景库">
+</p>
 
-## 更一致的控件
+配图使用固定示例数据展示实际前端。封面表达氛围，色点表示主板和内存的目标色；实物发光与屏幕示意可能不同。
 
-外观和启动灯光使用同一套下拉菜单，统一浅色、深色、圆角、选中勾号和焦点状态，支持方向键、Enter、空格与 Esc。控制范围上方由玻璃折射形成的假三角形已清除，该区域改用稳定模糊，减少滤镜运算。
+## 更协调的界面
 
-启用后台会备份并关闭 OpenRGB 的开机、唤醒与休眠自动加载，避免旧配置覆盖；关闭后台时还原，原场景文件保留。颜色输出和现有校准保持不变。
+- 保留机箱预览，重新安排机箱、场景、亮度与设备设置的比例；原窗口内完整露出常用操作。
+- 精修深浅主题、分段选择、滑杆、菜单和文字层级，减轻深色银边与浮雕感。
+- 场景照片与调色面保持清晰，浮动导航保留适度透明感；减少透明度、强制颜色与键盘焦点继续有对应表现。
+- 收藏只保存界面偏好，不发送控灯指令、不增加后台轮询。持续调亮度时跳过未改变的场景 DOM，界面不再加载原来的 SVG 光学辅助脚本。
+
+新场景沿用现有统一颜色输出。极光使用设备支持的呼吸模式；不支持时会明确报告未应用。既有颜色校准、开机恢复和随屏关灯策略保留。
 
 ## 下载与升级
 
-下载 `Lunivra-1.0.0-beta.6-windows-x64.zip`，退出旧版后解压运行 `Lunivra.exe`。基本使用需要独立的 OpenRGB SDK v6（`127.0.0.1:6742`）与 WebView2 Runtime；开机恢复还需要预先安装名为 `OpenRGB` 的 Windows 服务。
+| 文件 | 用途 |
+| --- | --- |
+| `Lunivra-1.0.0-beta.7-windows-x64.zip` | Windows x64 便携程序，解压运行 `Lunivra.exe` |
+| `Lunivra-1.0.0-beta.7-source.zip` | 对应源码及许可 |
+| `SHA256SUMS.txt` | 两个 ZIP 的 SHA-256 校验值 |
 
-这是未签名 Windows x64 便携 Beta，界面为简体中文，不捆绑驱动或 Runtime。源码、二进制和 SHA-256 清单对应同一提交，程序包的 `release.json` 记录构建来源。升级界面后，如设置提示更新后台，点击对应操作授权更新。
+退出旧界面后替换程序文件，保留原有配置与校准。**已启用开机恢复的用户，请在新版本设置中点击「更新后台服务」并完成 Windows 管理员授权。** 旧后台更新前，四个新场景会暂时不可用；已有场景仍能继续使用。更新界面不会自动启用或关闭开机恢复。
 
-原用户配置与设备校准保留。系统后台活动数据位于 `%PROGRAMDATA%\Lunivra\data`，未启用时使用 `%LOCALAPPDATA%\OpenRGBDisplaySync`；启停交接会保留备份。
+这是未签名的 Windows x64 Beta，界面为简体中文。需要独立的 OpenRGB SDK v6 和 WebView2 Runtime；不捆绑驱动。程序包的 `release.json` 记录版本、源码提交和构建来源，随包保留依赖许可。
 
-## 已验证与边界
+## 验证与边界
 
-- 隔离 Rust 测试：43 项通过，2 项硬件测试默认跳过。
-- 菜单浏览器回归：17 项；服务设置回归：15 项，包括保存失败、实际状态读回、服务停止、修复、版本更新、窄窗口与无空闲轮询。
-- 本机 Windows 11：安装自动启动的 LocalService 服务，确认系统会话运行且没有界面子进程；关闭客户端后仍可控灯。
-- 实际检查了配置迁移、关闭后交回、重新启用、服务重启后保持手动关灯，以及恢复原有三台设备灯光；校准文件校验值一致。真实 IPC 拒绝错误凭据和未知命令。
+- 隔离 Rust 测试：47 项通过，2 项硬件测试默认跳过；新场景验证了模式、原生亮度和内存软件亮度的 SDK 指令。
+- 正式前端的隔离交互检查：26 项，包括分类、收藏跨窗口重载、保存失败、连续切换、旧后台兼容、键盘、深浅主题和窄窗口。
+- 菜单回归 17 项、服务设置回归 15 项通过。Windows CI 对发布提交执行检查、测试、构建与许可打包。
 
-本次没有重启 Windows，没有写设备 Flash。系统服务就绪之前的上电灯光仍由硬件决定。其他硬件兼容性尚未系统验证；历史性能记录保留其原有测试范围。
+本轮未逐一对四个新场景做实物目视校色，也未进行 Windows 重启或设备 Flash 写入。其他硬件兼容性仍待验证；短时前端空闲检查不替代原生 GPU 或长期常驻测量，历史性能数据保留原有测试范围。
 
 ---
 
 ## English
 
-**Let Windows restore the lights. Open the UI when you want to change them.**
+**A new mood, a different light.**
 
-Beta 6 replaces UI login startup with optional system-service recovery. Enable **开机恢复灯光** in Settings and accept the Windows administrator prompt. The low-privilege service owns startup recovery and display-linked Off; closing the managed UI exits its process while lighting continues. A successful setup removes owned legacy Lunivra login entries. Settings provides repair and backend-update actions, and disabling recovery hands the latest configuration back to the user directory.
+Beta 7 brings a larger, more inviting scene collection with 14 atmospheres. **Celadon, Sakura, Sand and Aurora** join the existing scenes. Browse by mood, keep favorites in **我的**, and continue comparing scenes without leaving the collection or losing your scroll position. Favorites survive reopening the window and do not send lighting commands.
 
-The default policy remembers the last lighting choice, including manual Off. A fixed startup capture stays independent of daily adjustments. Display Off remains temporary. The three conflicting OpenRGB automatic profile triggers are backed up and handed off through its SDK, with restoration on disable. Shared styled dropdowns and the device-selector glass fix are included; colour conversion and existing calibration are retained.
+The case illustration remains central, with a better balance between preview, scenes and controls. Light and dark surfaces, sliders, menus and typography receive a refinement pass. The floating selector keeps restrained translucency; images and exact color controls stay clear. Unchanged scene DOM is skipped during brightness adjustments, and the former SVG optical helper is no longer loaded.
 
-Download the unsigned Windows x64 portable ZIP. OpenRGB SDK v6 and WebView2 Runtime are separate dependencies; boot recovery additionally needs the existing `OpenRGB` Windows service. The UI is in Simplified Chinese. Source, binary, provenance and checksums refer to the same commit.
+Download the Windows x64 portable ZIP, exit the old UI and replace the program files. Keep your configuration and calibration. **If boot recovery is enabled, open Settings and choose 更新后台服务 to update the Windows service.** The four new scenes remain unavailable until the connected backend provides their palette capabilities. Existing startup, display-linked lighting and color conversion policies are retained.
 
-Local checks covered real service setup, session-0 operation without UI children, authenticated IPC, data handback/re-enable, manual-Off restoration after a service restart, and restoration of the original three-device lighting state. No Windows reboot or hardware Flash write was performed. Early power-on lighting before Windows services are ready remains hardware-controlled. Other hardware remains unverified.
+The unsigned Beta requires OpenRGB SDK v6 and WebView2 Runtime separately. The UI remains in Simplified Chinese. Source and binary archives correspond to the same release commit; provenance and license notices are included.
+
+Validation includes 47 passing isolated Rust tests, 26 frontend integration checks, 17 menu checks and 15 service-settings checks. Two hardware tests are skipped by default. The four new palettes have not yet received individual physical color acceptance; screenshots use example data. No Windows reboot or hardware Flash write was performed, and historical performance measurements retain their original scope.
