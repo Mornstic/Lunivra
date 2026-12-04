@@ -21,13 +21,15 @@ jobs:
           persist-credentials: false
       - name: Use stable Rust
         run: rustup default stable
+      - name: Verify login-startup migration
+        run: ./tools/test_deploy_startup.ps1
       - name: Verify JavaScript syntax
         run: |
           foreach ($file in @('dist/app.js', 'dist/glass-optics.js', 'dist/select-menu.js', 'dist/scene-library.js')) {
             node --check $file
             if ($LASTEXITCODE -ne 0) { throw "JavaScript syntax check failed: $file" }
           }
-          foreach ($test in @('scene_memory', 'scene_library', 'scene_catalog', 'scene_scroll', 'select_menu', 'service_settings', 'theme_controls')) {
+          foreach ($test in @('scene_memory', 'scene_library', 'scene_catalog', 'scene_gradients', 'scene_scroll', 'select_menu', 'service_settings', 'theme_controls')) {
             node "tools/test_$test.js"
             if ($LASTEXITCODE -ne 0) { throw "JavaScript regression failed: $test" }
           }

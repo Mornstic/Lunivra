@@ -18,11 +18,13 @@ You can try Lunivra without installing its background service. New installations
 
 The services run with Windows; neither UI needs login startup. Successful Lunivra setup removes owned legacy Lunivra startup entries, leaving unrelated applications' entries alone.
 
+An entry in Windows **Startup apps** is a legacy login command, separate from the recovery service. Upgrades and launches also retire owned leftovers after confirming that your automatic background service is healthy. An obsolete `--startup` launch then exits without creating a tray process. Unconfirmed service state, another owner or conflicting startup ownership leaves the existing choice intact.
+
 ## Will my current lighting remain when the app is closed?
 
 Exiting does not actively turn off or reset devices, so they may continue displaying the current effect. **Still lit now** does not mean **saved through power loss**. After power loss, restart or another lighting application's intervention, hardware and running software determine the result.
 
-With recovery enabled, the system service restores the chosen lighting once Windows is ready, even with no Lunivra window or tray. Without it, Lunivra does not automatically run at the next login; open it manually when needed.
+With recovery enabled, the system service restores the chosen lighting once Windows is ready, even with no Lunivra window or tray. A fresh setup without recovery does not add login startup; open it manually when needed. Existing standalone login choices from older versions are preserved and can be managed in Windows Startup apps; they are retired once the automatic background service is confirmed healthy.
 
 ## Can it replace the rainbow immediately when I press the power button?
 

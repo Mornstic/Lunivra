@@ -22,6 +22,18 @@
     { id: "tide", name: "潮汐", mode: "breathing", requiresPalette: true },
     { id: "firefly", name: "萤火", mode: "breathing", requiresPalette: true },
     { id: "starlit", name: "星河", mode: "breathing", requiresPalette: true },
+    { id: "peach_cloud", name: "桃云", mode: "gradient", requiresPalette: true },
+    { id: "deep_sea", name: "深海", mode: "gradient", requiresPalette: true },
+    { id: "rose_nebula", name: "玫瑰星云", mode: "gradient", requiresPalette: true },
+    { id: "jade_stream", name: "翡翠溪", mode: "gradient", requiresPalette: true },
+    { id: "autumn_glow", name: "金秋", mode: "gradient", requiresPalette: true },
+    { id: "rain_neon", name: "雨夜霓虹", mode: "gradient", requiresPalette: true },
+    { id: "opal", name: "欧泊", mode: "gradient", requiresPalette: true },
+    { id: "mountain_haze", name: "远山", mode: "gradient", requiresPalette: true },
+    { id: "candlelight", name: "烛影", mode: "breathing", requiresPalette: true },
+    { id: "pine_wind", name: "松风", mode: "breathing", requiresPalette: true },
+    { id: "moon_tide", name: "月潮", mode: "breathing", requiresPalette: true },
+    { id: "velvet_night", name: "丝绒夜", mode: "breathing", requiresPalette: true },
   ];
 
   const SWATCHES = [
@@ -503,7 +515,7 @@
     const title = preset?.name || modeLabel;
     $("heroTitle").textContent = title;
     $("heroTitle").title = title;
-    $("heroMode").textContent = preset ? modeLabel : "";
+    $("heroMode").textContent = preset ? (preset.mode === "gradient" ? "内存渐变 · 静态常亮" : modeLabel) : "";
     $("heroMode").classList.toggle("hidden", !preset);
   }
 
@@ -616,7 +628,31 @@
       if (multi) {
         paintSvg(el, { fill: "url(#rainbowV)", glow: "rgba(167,139,250,.5)", dim });
       } else {
-        paintSvg(el, { fill: hex, glow: hexToRgba(hex, 0.5 * dim), dim });
+        const colors = (ram.preview_colors || []).filter(color => /^#[0-9a-f]{6}$/i.test(color));
+        let fill = hex;
+        if (new Set(colors).size > 1) {
+          const id = `ramTargetGradient${i}`;
+          let gradient = $(id);
+          if (!gradient) {
+            gradient = document.createElementNS("http://www.w3.org/2000/svg", "linearGradient");
+            gradient.id = id;
+            gradient.setAttribute("x1", "0"); gradient.setAttribute("y1", "0");
+            gradient.setAttribute("x2", "0"); gradient.setAttribute("y2", "1");
+            scene.querySelector("defs").appendChild(gradient);
+          }
+          const signature = colors.join();
+          if (gradient.dataset.colors !== signature) {
+            gradient.replaceChildren(...colors.map((color, index) => {
+              const stop = document.createElementNS("http://www.w3.org/2000/svg", "stop");
+              stop.setAttribute("offset", String(index / (colors.length - 1)));
+              stop.setAttribute("stop-color", color);
+              return stop;
+            }));
+            gradient.dataset.colors = signature;
+          }
+          fill = `url(#${id})`;
+        }
+        paintSvg(el, { fill, glow: hexToRgba(hex, 0.5 * dim), dim });
       }
     }
   }
@@ -773,7 +809,7 @@
 
   function customSceneColors(preset) {
     const controllers = Array.isArray(preset.controllers) ? preset.controllers : [];
-    const firstColor = (c) => {
+    const savedColors = (c) => {
       const colorMode = c?.color_mode ?? c?.ColorMode;
       const raw = colorMode === 2 ? (c?.mode_colors || c?.ModeColors || []) : (c?.led_colors || c?.LedColors || []);
       const intent = c?.color_intent || c?.ColorIntent;
@@ -781,21 +817,28 @@
         && intent.mode_name === (c?.mode_name || c?.ModeName)
         && Array.isArray(intent.raw) && intent.raw.length === raw.length
         && intent.raw.every((value, index) => value === raw[index]);
-      const target = matches ? intent.targets?.[0] : null;
-      if (Number.isInteger(target) && target >= 0 && target <= 0xFFFFFF) return packedColorToHex(target);
       const flags = c?.flags ?? c?.Flags ?? 0;
       const dim = colorMode === 1 && !(flags & 16) ? (c?.ram_dim_pct ?? c?.RamDimPct ?? 100) : 100;
-      return packedColorToHex(raw[0], dim);
+      return raw.map((value, index) => {
+        const target = matches ? intent.targets?.[index] : null;
+        return Number.isInteger(target) && target >= 0 && target <= 0xFFFFFF
+          ? packedColorToHex(target) : packedColorToHex(value, dim);
+      }).filter(Boolean);
     };
     const mb = controllers.find((c) => /Z890|GAMING|AORUS/i.test(c.name || c.Name || "")) || controllers[0];
     const rams = controllers.filter((c) => c !== mb);
-    const mbHex = firstColor(mb) || "#818B9A";
-    const ramHex = rams.map(firstColor).filter(Boolean);
+    const mbHex = savedColors(mb)[0] || "#818B9A";
+    // Sample the length of the strip instead of showing several near-identical adjacent LEDs.
+    const ramHex = rams.flatMap(controller => {
+      const colors = savedColors(controller);
+      if (new Set(colors).size < 2) return colors.slice(0, 1);
+      return colors.length > 2 ? [colors[0], colors[Math.floor(colors.length / 2)], colors.at(-1)] : colors;
+    }).filter(Boolean);
     return {
       front: [mbHex, mbHex, mbHex],
       rear: mbHex,
       cpu: mbHex,
-      ram: [ramHex[0] || mbHex, ramHex[1] || ramHex[0] || mbHex],
+      ram: ramHex.length ? ramHex : [mbHex, mbHex],
     };
   }
 
@@ -803,6 +846,7 @@
     const names = (preset.controllers || []).map((c) => c.mode_name || c.ModeName || "");
     if (names.some((name) => /wave|rainbow|cycle|spectrum/i.test(name))) return "wave";
     if (names.some((name) => /breathing/i.test(name))) return "breathing";
+    if ((preset.controllers || []).some(controller => new Set(controller.led_colors || controller.LedColors || []).size > 1)) return "gradient";
     return "static";
   }
 
@@ -811,10 +855,15 @@
     // Automatic spectrum modes are generated by hardware, not fixed RGB values.
     const board = palette?.board_color || (preset.mode === "wave" ? "#5EC8FF" : "#8995A3");
     const ram = palette?.ram_color || (preset.mode === "wave" ? "#D4A0E8" : board);
-    return { front: [board], rear: board, cpu: board, ram: [ram, ram] };
+    return { front: [board], rear: board, cpu: board, ram: palette?.ram_gradient?.length ? palette.ram_gradient : [ram, ram] };
   }
 
   function sceneArtSvg(preset, custom = false) {
+    const layeredArtwork = {"peach_cloud":[0,0],"deep_sea":[1,0],"rose_nebula":[2,0],"jade_stream":[0,1],"autumn_glow":[1,1],"rain_neon":[2,1],"opal":[0,2],"mountain_haze":[1,2],"candlelight":[2,2],"pine_wind":[0,3],"moon_tide":[1,3],"velvet_night":[2,3]};
+    if (!custom && layeredArtwork[preset.id]) {
+      const [col,row] = layeredArtwork[preset.id];
+      return `<svg viewBox="0 0 432 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><image href="assets/scene-atlas-5.webp" x="${-col*432}" y="${-row*288-14}" width="1296" height="1152"/></svg>`;
+    }
     const seasonalArtwork = {"bamboo":[0,0],"glacier":[1,0],"iris":[0,1],"terracotta":[1,1],"crimson_moon":[0,2],"tide":[1,2],"firefly":[0,3],"starlit":[1,3]};
     if (!custom && seasonalArtwork[preset.id]) {
       const [col,row] = seasonalArtwork[preset.id];
@@ -911,9 +960,9 @@
       const sceneColors = custom ? customSceneColors(preset) : builtinSceneColors(preset);
       const sceneColor = sceneColors.front[0];
       main.style.setProperty("--scene-color", sceneColor);
-      main.title = behavior === "wave" ? "图片表示氛围，动态色彩由设备产生" : `图片表示氛围；目标配色：主板 ${sceneColors.front[0]} · 内存 ${sceneColors.ram[0]}。实际光色因设备而异`;
-      const behaviorLabel = behavior === "wave" ? "流动，实际色彩由设备产生" : behavior === "breathing" ? "呼吸" : "常亮";
-      const paletteLabel = behavior === "wave" ? "" : `，主板目标色 ${sceneColors.front[0]}，内存目标色 ${sceneColors.ram[0]}`;
+      main.title = behavior === "wave" ? "图片表示氛围，动态色彩由设备产生" : `图片表示氛围；目标配色：主板 ${sceneColors.front[0]} · 内存 ${[...new Set(sceneColors.ram)].join(" → ")}。实际光色因设备而异`;
+      const behaviorLabel = behavior === "wave" ? "流动，实际色彩由设备产生" : behavior === "breathing" ? "呼吸" : behavior === "gradient" ? "内存静态渐变" : "常亮";
+      const paletteLabel = behavior === "wave" ? "" : `，主板目标色 ${sceneColors.front[0]}，内存目标色 ${[...new Set(sceneColors.ram)].join("、")}`;
       main.setAttribute("aria-label", `场景 ${preset.name}，${behaviorLabel}${paletteLabel}`);
       main.setAttribute("aria-pressed", String(state.activePreset === preset.id));
 
@@ -925,13 +974,13 @@
       wash.setAttribute("aria-hidden", "true");
       wash.style.background = behavior === "wave"
         ? "linear-gradient(110deg, #5EC8FF, #A78BFA, #F472B6)"
-        : `linear-gradient(110deg, ${sceneColors.front[0]}, ${sceneColors.ram[0]})`;
+        : `linear-gradient(110deg, ${sceneColors.front[0]}, ${sceneColors.ram.join(", ")})`;
       art.appendChild(wash);
       const palette = document.createElement("span");
       palette.className = `scene-palette${behavior === "wave" ? " is-spectrum" : ""}`;
       palette.setAttribute("aria-hidden", "true");
       if (behavior !== "wave") {
-        [...new Set([sceneColors.front[0], sceneColors.ram[0]].filter(Boolean))].slice(0, 2).forEach((color) => {
+        [...new Set([sceneColors.front[0], ...sceneColors.ram].filter(Boolean))].slice(0, 4).forEach((color) => {
           const dot = document.createElement("i");
           dot.style.backgroundColor = color;
           palette.appendChild(dot);
@@ -998,7 +1047,7 @@
       row.appendChild(tile);
     };
 
-    const curatedOrder = ["bamboo", "glacier", "iris", "terracotta", "crimson_moon", "tide", "firefly", "starlit", "celadon", "sakura", "afterglow", "sand", "aurora", "blue_hour", "moonlight", "amber_warm", "ocean_static", "mist_dawn", "forest_calm", "cyber_duo", "wave_rainbow", "prism_wave"];
+    const curatedOrder = ["peach_cloud", "deep_sea", "rose_nebula", "jade_stream", "autumn_glow", "rain_neon", "opal", "mountain_haze", "candlelight", "pine_wind", "moon_tide", "velvet_night", "bamboo", "glacier", "iris", "terracotta", "crimson_moon", "tide", "firefly", "starlit", "celadon", "sakura", "afterglow", "sand", "aurora", "blue_hour", "moonlight", "amber_warm", "ocean_static", "mist_dawn", "forest_calm", "cyber_duo", "wave_rainbow", "prism_wave"];
     curatedOrder.map((id) => BUILTIN_PRESETS.find((preset) => preset.id === id)).filter(Boolean).forEach((preset) => makeTile(preset, false));
     customs.forEach((preset) => makeTile(preset, true));
 
@@ -1124,6 +1173,8 @@
     $("rowModeName").textContent = modeLabels.length > 1 && new Set(modeLabels).size > 1
       ? "多种灯效"
       : (primary ? (primary.is_off ? "已关闭" : (m ? m.label_zh : "—")) : "—");
+    if (targets.length && targets.every(c => !c.is_off && activeModeOf(c)?.name === "Static")
+      && targets.some(c => new Set(c.preview_colors || []).size > 1)) $("rowModeName").textContent = "多色常亮";
     const zone = state.zoneIdx !== null && primary && primary.role === "motherboard"
       ? primary.zones.find((z) => z.index === state.zoneIdx)
       : null;

@@ -110,7 +110,7 @@ html,body { background:transparent; }
 #sceneInfoBtn { margin-left:auto;color:var(--subtle); }
 #closeSceneLibraryBtn { width:29px;height:29px;background:var(--recess); }
 .gallery-current { flex:0 0 auto;display:flex;align-items:center;gap:11px;padding:0 0 18px;margin:0 0 15px;border-bottom:1px solid var(--edge); }
-.gallery-current-orb { width:36px;height:36px;border-radius:50%;background:radial-gradient(circle at 28% 22%,#ffffffb3,transparent 60%),linear-gradient(135deg,var(--gallery-a,#ffae82),var(--gallery-b,#c99bd9));box-shadow:inset 0 0 0 1px #ffffff24,0 2px 7px #00000014; }
+.gallery-current-orb { width:36px;height:36px;border-radius:50%;background:radial-gradient(circle at 28% 22%,#ffffffb3,transparent 60%),var(--gallery-palette,linear-gradient(135deg,var(--gallery-a,#ffae82),var(--gallery-b,#c99bd9)));box-shadow:inset 0 0 0 1px #ffffff24,0 2px 7px #00000014; }
 .gallery-current small { display:block;font-size:10px;color:var(--subtle);margin-bottom:4px; }
 .gallery-current strong { font-size:13px;font-weight:540; }
 #galleryBackBtn { margin-left:auto;font-size:11px;color:var(--secondary);padding:8px 0 8px 8px; }

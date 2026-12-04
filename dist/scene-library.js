@@ -17,6 +17,18 @@
     tide:['flow','海青 · 银蓝'],
     firefly:['flow','萤绿 · 浅金'],
     starlit:['flow','星蓝 · 雾紫'],
+    peach_cloud:['warm','紫雾 · 桃粉 · 杏光'],
+    deep_sea:['nature','海青 · 深蓝 · 鸢紫'],
+    rose_nebula:['warm','星蓝 · 薰紫 · 玫瑰'],
+    jade_stream:['nature','翡翠 · 浅绿 · 米金'],
+    autumn_glow:['warm','铜橙 · 蜜金 · 奶油'],
+    rain_neon:['warm','湖青 · 蓝紫 · 玫红'],
+    opal:['nature','浅青 · 雾紫 · 珠粉'],
+    mountain_haze:['nature','靛灰 · 雾蓝 · 藕粉'],
+    candlelight:['flow','烛金 · 暖杏'],
+    pine_wind:['flow','松绿 · 浅苔'],
+    moon_tide:['flow','月蓝 · 银白'],
+    velvet_night:['flow','绒紫 · 暗玫瑰'],
   };
   const FAVORITES_KEY = 'lunivra.scene-favorites.v1';
 
@@ -73,7 +85,7 @@
       const home = document.getElementById('presetGrid');
       const title = document.getElementById('heroTitle').textContent;
       const palette = palettes.find(item => item.id === activeId);
-      const nextRender = [home.firstElementChild, grid.firstElementChild, activeId, title, palette?.board_color, palette?.ram_color];
+      const nextRender = [home.firstElementChild, grid.firstElementChild, activeId, title, palette?.board_color, palette?.ram_color, JSON.stringify(palette?.ram_gradient)];
       // Brightness drags update readouts frequently; unchanged scene choices need no DOM work.
       if (previousRender && nextRender.every((value, index) => value === previousRender[index])) return;
       previousRender = nextRender;
@@ -103,6 +115,8 @@
       const spectrum = activeId === 'wave_rainbow' || activeId === 'prism_wave';
       document.documentElement.style.setProperty('--gallery-a', palette?.board_color || (spectrum ? '#75BBD8' : '#8e98a5'));
       document.documentElement.style.setProperty('--gallery-b', palette?.ram_color || (spectrum ? '#D59BDC' : '#a8b0bb'));
+      const stops = [palette?.board_color, ...(palette?.ram_gradient?.length ? palette.ram_gradient : [palette?.ram_color])].filter(Boolean);
+      document.documentElement.style.setProperty('--gallery-palette', stops.length > 1 ? `linear-gradient(135deg, ${stops.join(', ')})` : `linear-gradient(135deg, var(--gallery-a), var(--gallery-b))`);
       filter();
     }
 

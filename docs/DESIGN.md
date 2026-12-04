@@ -1,5 +1,11 @@
 # Lunivra design
 
+## Multi-colour collection (Beta 10)
+
+Twelve additional scenes broaden the collection to 34. Eight use a steady motherboard anchor and a three-stop static RAM gradient; four use native breathing. The covers, names and key-colour dots distinguish their atmosphere without introducing a new settings system. One local twelve-cover atlas is 249,178 bytes. Exact per-LED colours pass through the shared encoder once and remain part of saved/restored state; there is no software animation loop. The case preview uses observed per-LED target colours rather than a generic rainbow.
+
+Scene colours follow device LED order, not an assumed physical orientation. Older services disable the new entries until their catalog is available. This implementation was tested with isolated SDK responses and the production frontend; physical lighting appearance has not been accepted yet.
+
 ## Shared control appearance (Beta 9)
 
 Brightness and speed sliders share the thin track and solid white lozenge used by the dark appearance. Both themes use the same thumb geometry for mixed, uniform and disabled values; theme tokens change contrast, not the control's meaning. Mixed device brightness remains a minimum–maximum readout with a prompt to unify on adjustment and an accessible description. The thumb is the starting point for the next adjustment, not a claim that the devices are already equal.

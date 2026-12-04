@@ -204,23 +204,44 @@ fn set_at(
     approval: &str,
     enabled: bool,
 ) -> Result<StartupState, String> {
+    if !enabled {
+        retire_at(run)?;
+        return inspect_at(executable, run, approval);
+    }
     let before = inspect_at(executable, run, approval)?; // Validate ownership before any writes.
-    if enabled {
-        // Renaming a disabled legacy value would evade Windows' decision.
-        // Leave its identity and path intact until the user re-enables it there.
-        if before.blocked_by_windows {
-            return Ok(before);
-        }
-        write_string(run, "Lunivra", &command_for(executable)?)?;
-        for name in NAMES.iter().skip(1) {
-            delete_value(run, name)?;
-        }
-    } else {
-        for name in NAMES {
-            delete_value(run, name)?;
-        }
+    // Renaming a disabled legacy value would evade Windows' decision.
+    // Leave its identity and path intact until the user re-enables it there.
+    if before.blocked_by_windows {
+        return Ok(before);
+    }
+    write_string(run, "Lunivra", &command_for(executable)?)?;
+    for name in NAMES.iter().skip(1) {
+        delete_value(run, name)?;
     }
     inspect_at(executable, run, approval)
+}
+
+fn retire_at(run: &str) -> Result<(), String> {
+    // Validate the entire owned set before deleting anything. Windows' approval
+    // data belongs to Windows and is irrelevant when retiring our Run values.
+    let mut names = Vec::new();
+    for name in NAMES {
+        if let Some(value) = string_value(run, name)? {
+            if !owned(&value) {
+                return Err(format!("{name} 自启项被其他程序占用，未作更改"));
+            }
+            names.push(name);
+        }
+    }
+    for name in names {
+        delete_value(run, name)?;
+    }
+    Ok(())
+}
+
+pub fn retire_login_startup() -> Result<(), String> {
+    let _guard = GATE.lock().map_err(|_| "自启设置暂不可用")?;
+    retire_at(RUN)
 }
 
 #[tauri::command(async)]
@@ -392,5 +413,37 @@ mod tests {
             Some(legacy)
         );
         assert!(string_value(&s.run, "Lunivra").unwrap().is_none());
+    }
+
+    #[test]
+    fn service_handoff_retires_owned_entries_without_touching_windows_approval() {
+        let s = Sandbox::new();
+        for name in NAMES {
+            write_string(&s.run, name, r#""C:\Old\OpenRGBStudio.exe" --startup"#).unwrap();
+        }
+        write_string(&s.run, "OtherApp", "unchanged").unwrap();
+        // Even an unfamiliar approval format must not block removal or be reset.
+        let approval = open_write(&s.approval).unwrap();
+        let bytes = [99, 0, 0, 0];
+        unsafe {
+            assert_eq!(RegSetValueExW(approval.0, w!("Lunivra"), None, REG_BINARY, Some(&bytes)), ERROR_SUCCESS);
+        }
+        set_at(&exe(), &s.run, &s.approval, false).unwrap();
+        retire_at(&s.run).unwrap(); // Idempotent on subsequent launches.
+        for name in NAMES {
+            assert!(string_value(&s.run, name).unwrap().is_none());
+        }
+        assert_eq!(string_value(&s.run, "OtherApp").unwrap().as_deref(), Some("unchanged"));
+        assert_eq!(read_value(&s.approval, "Lunivra").unwrap().unwrap().1, bytes);
+    }
+
+    #[test]
+    fn service_handoff_does_not_partially_remove_a_conflicting_set() {
+        let s = Sandbox::new();
+        write_string(&s.run, "Lunivra", r#""C:\Apps\Lunivra.exe" --startup"#).unwrap();
+        write_string(&s.run, "OpenRGBStudio", r#""C:\Other\unrelated.exe""#).unwrap();
+        assert!(retire_at(&s.run).is_err());
+        assert!(string_value(&s.run, "Lunivra").unwrap().is_some());
+        assert!(string_value(&s.run, "OpenRGBStudio").unwrap().is_some());
     }
 }

@@ -14,7 +14,7 @@ assert.equal(ids.size, scenes.length, 'Scene identifiers must be unique');
 assert.equal(new Set(palettes.map(p => p[1])).size, palettes.length, 'Palette identifiers must be unique');
 const paletteIds = new Set(palettes.map(p => p[1]));
 for (const scene of scenes) {
-  assert(['static', 'breathing', 'wave'].includes(scene.mode));
+  assert(['static', 'gradient', 'breathing', 'wave'].includes(scene.mode));
   assert(scene.mode === 'wave' || paletteIds.has(scene.id), scene.id + ' requires a shared palette');
 }
 const library = require('../dist/scene-library.js');
@@ -36,4 +36,22 @@ for (const [id, [col, row]] of Object.entries(artwork)) {
 }
 assert.equal(cells.size, 8, 'Each new scene needs its own cover');
 assert(fs.statSync(path.join(root, 'dist/assets/scene-atlas-4.webp')).size < 400 * 1024, 'Keep the eight-cover atlas compact');
-console.log(`Scene catalog passed: ${scenes.length} choices, ${palettes.length} palettes, eight distinct local covers and favorites.`);
+const layeredArtwork = JSON.parse(app.match(/const layeredArtwork = (\{[^;]+\});/)[1]);
+const gradientBlock = rust.match(/fn scene_ram_gradient[\s\S]*?\r?\n}\r?\n/)[0];
+const gradients = new Map([...gradientBlock.matchAll(/"([a-z_]+)" => &\[([^\]]+)\]/g)]
+  .map(([, id, list]) => [id, [...list.matchAll(/"(#[0-9A-F]{6})"/g)].map(m => m[1])]));
+const layeredCells = new Set();
+for (const [id, [col, row]] of Object.entries(layeredArtwork)) {
+  const scene = scenes.find(s => s.id === id);
+  assert(scene?.requiresPalette, id + ' must be gated on a matching service palette');
+  assert(paletteIds.has(id), id + ' requires real backend colour targets');
+  assert(col >= 0 && col < 3 && row >= 0 && row < 4);
+  layeredCells.add(`${col},${row}`);
+  favorites.toggle(id); assert(favorites.has(id));
+  if (scene.mode === 'gradient') assert(gradients.get(id)?.length >= 3, id + ' requires gradient stops');
+}
+assert.equal(layeredCells.size, 12, 'Each added scene needs a distinct cover');
+assert.equal(scenes.filter(s => s.mode === 'gradient').length, 8);
+assert.equal(gradients.size, 8);
+assert(fs.statSync(path.join(root, 'dist/assets/scene-atlas-5.webp')).size < 400 * 1024, 'Keep the twelve-cover atlas compact');
+console.log(`Scene catalog passed: ${scenes.length} choices, ${palettes.length} palettes, eight gradients and twelve distinct new covers.`);

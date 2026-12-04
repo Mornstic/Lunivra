@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.0-beta.10
+
+- Add twelve scenes: eight static per-LED RAM gradients and four restrained native breathing palettes, expanding the collection to 34 while retaining all existing identifiers.
+- Route gradient targets through the existing per-device colour encoder; preserve exact per-LED snapshots for custom scenes and recovery. Unsupported gradients report non-application instead of silently flattening to one colour.
+- Show gradient key colours and RAM previews, with matching light/dark collection surfaces and one approximately 243 KiB local atlas. No animation or polling loop is added.
+- Add calibrated-payload, snapshot, capability and isolated production-frontend regressions. Physical colour acceptance remains pending.
+- Retire owned legacy login-startup entries when upgrading or opening Lunivra with a healthy automatic system service. An obsolete `--startup` launch exits before creating a tray process.
+- Preserve standalone login choices, Windows startup-approval state and unrelated applications' entries; validate the complete owned set before cleanup. Add isolated registry and deployment regressions.
+- Retain existing scene palettes, calibration, display sync and service startup settings.
+
 ## 1.0.0-beta.9
 
 - Give brightness and speed controls one thin-track, solid white-thumb design in both appearances. Mixed device values stay explicit in the range readout and accessible description until adjusted.

@@ -2,7 +2,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
-const { spawnSync } = require("node:child_process");
+const { spawn } = require("node:child_process");
 const assert = require("node:assert/strict");
 const root = path.resolve(__dirname, "..");
 const browsers = [process.env.LUNIVRA_TEST_BROWSER,
@@ -55,10 +55,45 @@ fs.writeFileSync(path.join(work, "index.html"), `<!doctype html><meta charset="u
 <label for="appearanceSelect">外观</label><div class="appearance-select-wrap"><select id="appearanceSelect"><option value="light">浅色</option><option value="dark">深色</option><option value="system" selected>跟随系统</option></select></div>
 <label for="startupLightingSelect">启动时灯光</label><div class="appearance-select-wrap"><select id="startupLightingSelect"><option value="last">恢复上次</option><option value="fixed">固定灯光</option></select></div></div>
 <pre id="result"></pre><script src="${pathToFileURL(path.join(root, "dist/select-menu.js"))}"></script><script src="runner.js"></script>`);
-const execution = spawnSync(browser, ["--headless=new", "--disable-gpu", "--no-first-run", "--allow-file-access-from-files",
-  `--user-data-dir=${path.join(work, "browser")}`, "--virtual-time-budget=2500", "--dump-dom", pathToFileURL(path.join(work, "index.html")).href],
-{ windowsHide: true, encoding: "utf8", timeout: 30000, maxBuffer: 4 * 1024 * 1024 });
-fs.writeFileSync(path.join(work, "dom.html"), execution.stdout || "");
-assert.equal(execution.status, 0, execution.error?.message || execution.stderr);
-assert.match(execution.stdout, /data-test-result="passed"/, execution.stdout.slice(-8000));
-console.log("Select-menu browser regression passed: 17 keyboard, pointer, state and placement checks.");
+// Read the same fixture through CDP: recent Edge builds may return empty --dump-dom output.
+async function verify() {
+  const profile = path.join(work, 'browser');
+  const process = spawn(browser, ['--headless=new', '--no-first-run', '--allow-file-access-from-files',
+    '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'], { windowsHide: true, stdio: 'ignore' });
+  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+  let ws;
+  try {
+    let port;
+    for (let i = 0; i < 100; i++) {
+      try { port = +fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch {}
+      if (port) break;
+      await sleep(100);
+    }
+    assert(port, 'Headless browser did not start');
+    const pages = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+    ws = new WebSocket(pages.find(p => p.type === 'page').webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
+    let sequence = 0; const pending = new Map();
+    ws.onmessage = event => {
+      const m = JSON.parse(event.data), p = pending.get(m.id);
+      if (p) { pending.delete(m.id); clearTimeout(p.timer); m.error ? p.reject(Error(m.error.message)) : p.resolve(m.result); }
+    };
+    const send = (method, params = {}) => new Promise((resolve, reject) => {
+      const id = ++sequence;
+      pending.set(id, { resolve, reject, timer: setTimeout(() => reject(Error(method + ' timeout')), 10000) });
+      ws.send(JSON.stringify({ id, method, params }));
+    });
+    await send('Page.enable');
+    await send('Page.navigate', { url: pathToFileURL(path.join(work, 'index.html')).href });
+    let status;
+    for (let i = 0; i < 100; i++) {
+      const r = await send('Runtime.evaluate', { expression: 'document.body?.dataset.testResult', returnByValue: true });
+      status = r.result?.value; if (status) break; await sleep(50);
+    }
+    const r = await send('Runtime.evaluate', { expression: 'document.getElementById("result")?.textContent', returnByValue: true });
+    fs.writeFileSync(path.join(work, 'result.json'), r.result?.value || '{}');
+    assert.equal(status, 'passed', r.result?.value || 'Fixture did not complete');
+    console.log('Select-menu browser regression passed: 17 keyboard, pointer, state and placement checks.');
+  } finally { ws?.close(); if (process.exitCode === null) process.kill(); }
+}
+verify().catch(error => { console.error(error); process.exitCode = 1; });

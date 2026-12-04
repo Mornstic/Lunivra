@@ -62,6 +62,8 @@ pub struct ControllerDto {
     pub zones: Vec<ZoneDto>,
     pub led_count: usize,
     pub ram_dim_pct: u8,
+    #[serde(default)]
+    pub preview_colors: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize)]
@@ -77,10 +79,13 @@ pub struct ScenePalette {
 pub struct ScenePaletteDto {
     pub id: String, pub board_color: String, pub ram_color: String,
     pub board_brightness_pct: u8, pub ram_brightness_pct: u8,
+    #[serde(default)]
+    pub ram_gradient: Vec<String>,
 }
 fn scene_palettes() -> Vec<ScenePaletteDto> {
     SCENE_PALETTES.iter().map(|p| ScenePaletteDto {id:p.id.into(),board_color:p.board_color.into(),ram_color:p.ram_color.into(),
-        board_brightness_pct:p.board_brightness_pct,ram_brightness_pct:p.ram_brightness_pct}).collect()
+        board_brightness_pct:p.board_brightness_pct,ram_brightness_pct:p.ram_brightness_pct,
+        ram_gradient:scene_ram_gradient(p.id).iter().map(|hex| (*hex).into()).collect()}).collect()
 }
 
 // One source for the colors sent to hardware and shown by the scene picker.
@@ -105,10 +110,36 @@ const SCENE_PALETTES: &[ScenePalette] = &[
     ScenePalette { id: "tide", board_color: "#54AAB1", ram_color: "#ADCED9", board_brightness_pct: 42, ram_brightness_pct: 56 },
     ScenePalette { id: "firefly", board_color: "#B6C778", ram_color: "#E7CE92", board_brightness_pct: 42, ram_brightness_pct: 56 },
     ScenePalette { id: "starlit", board_color: "#7089C9", ram_color: "#BEB3DD", board_brightness_pct: 32, ram_brightness_pct: 48 },
+    ScenePalette { id: "peach_cloud", board_color: "#D99585", ram_color: "#D8A0BC", board_brightness_pct: 46, ram_brightness_pct: 60 },
+    ScenePalette { id: "deep_sea", board_color: "#3F919C", ram_color: "#668DCE", board_brightness_pct: 40, ram_brightness_pct: 56 },
+    ScenePalette { id: "rose_nebula", board_color: "#BC6D98", ram_color: "#B18CCA", board_brightness_pct: 40, ram_brightness_pct: 58 },
+    ScenePalette { id: "jade_stream", board_color: "#699B87", ram_color: "#A8D4B8", board_brightness_pct: 46, ram_brightness_pct: 60 },
+    ScenePalette { id: "autumn_glow", board_color: "#C99A66", ram_color: "#E2B775", board_brightness_pct: 48, ram_brightness_pct: 60 },
+    ScenePalette { id: "rain_neon", board_color: "#586AAA", ram_color: "#8D7AC7", board_brightness_pct: 38, ram_brightness_pct: 54 },
+    ScenePalette { id: "opal", board_color: "#A5B6C1", ram_color: "#C4B6D9", board_brightness_pct: 45, ram_brightness_pct: 58 },
+    ScenePalette { id: "mountain_haze", board_color: "#8A91B0", ram_color: "#A5A8CA", board_brightness_pct: 34, ram_brightness_pct: 50 },
+    ScenePalette { id: "candlelight", board_color: "#CF8D52", ram_color: "#E2B488", board_brightness_pct: 36, ram_brightness_pct: 48 },
+    ScenePalette { id: "pine_wind", board_color: "#6C9C8D", ram_color: "#C6CDAF", board_brightness_pct: 38, ram_brightness_pct: 52 },
+    ScenePalette { id: "moon_tide", board_color: "#7C9DBD", ram_color: "#CED7E3", board_brightness_pct: 32, ram_brightness_pct: 46 },
+    ScenePalette { id: "velvet_night", board_color: "#936995", ram_color: "#C69FAE", board_brightness_pct: 30, ram_brightness_pct: 46 },
 ];
 
+fn scene_ram_gradient(id: &str) -> &'static [&'static str] {
+    match id {
+        "peach_cloud" => &["#9683D0", "#D8A0BC", "#E9BA96"],
+        "deep_sea" => &["#62C1BF", "#668DCE", "#927BD2"],
+        "rose_nebula" => &["#7691CF", "#B18CCA", "#DCA2BF"],
+        "jade_stream" => &["#76BAA0", "#A8D4B8", "#D6DAB3"],
+        "autumn_glow" => &["#C48162", "#E2B775", "#E8D5A0"],
+        "rain_neon" => &["#4EAFC0", "#8D7AC7", "#C878A7"],
+        "opal" => &["#9BCBCE", "#C4B6D9", "#E4C4BA"],
+        "mountain_haze" => &["#808EBD", "#A5A8CA", "#D1BDCE"],
+        _ => &[],
+    }
+}
+
 fn is_breathing_scene(id: &str) -> bool {
-    matches!(id, "cyber_duo" | "aurora" | "tide" | "firefly" | "starlit")
+    matches!(id, "cyber_duo" | "aurora" | "tide" | "firefly" | "starlit" | "candlelight" | "pine_wind" | "moon_tide" | "velvet_night")
 }
 
 fn scene_palette(id: &str) -> Option<&'static ScenePalette> {
@@ -463,6 +494,9 @@ fn enrich_controller(
         zones,
         led_count: c.colors.len(),
         ram_dim_pct: dim_pct,
+        preview_colors: if is_ram && c.modes.iter().any(|m| m.index == c.active_mode && m.color_mode == COLOR_MODE_PER_LED) {
+            c.colors.iter().enumerate().map(|(i, raw)| displayed_led_color(i, *raw)).collect()
+        } else { Vec::new() },
     }
 }
 
@@ -626,6 +660,37 @@ fn write_target_mode(client: &mut OpenRgbClient, device: &ControllerInfo, mode: 
     Ok(())
 }
 
+// Interpolate target RGB, then run each LED through the existing calibrated encoder.
+// This is computed once per selection; the device holds the resulting static frame.
+fn gradient_targets(stops: &[&str], count: usize) -> Result<Vec<u32>, String> {
+    if stops.len() < 2 || count < 2 { return Err("渐变需要至少两个颜色和两颗灯珠".into()); }
+    let stops: Vec<u32> = stops.iter().map(|hex| color::parse_hex(hex)
+        .ok_or_else(|| "渐变颜色值无效".to_string())).collect::<Result<_, _>>()?;
+    Ok((0..count).map(|index| {
+        let position = index as f64 * (stops.len() - 1) as f64 / (count - 1) as f64;
+        let left = (position.floor() as usize).min(stops.len() - 2);
+        let t = position - left as f64;
+        [0, 8, 16].iter().fold(0, |rgb, shift| {
+            let a = ((stops[left] >> shift) & 255) as f64;
+            let b = ((stops[left + 1] >> shift) & 255) as f64;
+            rgb | (((a + (b - a) * t).round() as u32) << shift)
+        })
+    }).collect())
+}
+
+fn write_gradient_mode(client: &mut OpenRgbClient, device: &ControllerInfo, mode: &ModeInfo,
+    native_brightness: u32, stops: &[&str], software_brightness: u8) -> Result<(), String> {
+    if mode.color_mode != COLOR_MODE_PER_LED { return Err("设备不支持逐灯渐变".into()); }
+    let targets = gradient_targets(stops, device.colors.len())?;
+    let encoder = color::encoder(device);
+    let raw: Vec<_> = targets.iter().map(|target| encoder.encode(*target, software_brightness)).collect();
+    require_ack(client.send_update_mode(device.id, mode, native_brightness, &[]), "设备未接受灯效")?;
+    thread::sleep(Duration::from_millis(35));
+    require_ack(client.send_update_leds(device.id, &raw), "设备未接受渐变颜色")?;
+    color::remember(device, mode, raw, targets.into_iter().map(Some).collect(), software_brightness);
+    Ok(())
+}
+
 fn apply_builtin_scene(client: &mut OpenRgbClient, controller: &ControllerInfo, preset_id: &str) -> Result<(), String> {
     let is_ram = is_ram_controller(controller);
     let is_board = is_board_controller(controller) && !is_ram;
@@ -654,12 +719,17 @@ fn apply_builtin_scene(client: &mut OpenRgbClient, controller: &ControllerInfo, 
             let board_pct = palette.board_brightness_pct;
             let ram_dim = palette.ram_brightness_pct;
             let mode = preset_mode(controller, "Static")?;
+            let gradient = if is_ram { scene_ram_gradient(preset_id) } else { &[] };
+            if !gradient.is_empty() && (mode.color_mode != COLOR_MODE_PER_LED || controller.colors.len() < 2) {
+                return Err("此内存不支持逐灯渐变，已保持原样".into());
+            }
             ensure_exit_entire_device(client, controller, mode.flags)?;
             let native_brightness = if (mode.flags & MODE_FLAG_HAS_BRIGHTNESS) != 0 {
                 pct_to_bri(if is_ram { ram_dim } else { board_pct }, mode.brightness_min, mode.brightness_max)
             } else { mode.brightness };
             let dim = if uses_software_ram_dimming(controller,mode) { ram_dim } else { 100 };
-            write_target_mode(client,controller,mode,native_brightness,hex,dim)
+            if gradient.is_empty() { write_target_mode(client,controller,mode,native_brightness,hex,dim) }
+            else { write_gradient_mode(client,controller,mode,native_brightness,gradient,dim) }
         }
         _ if is_breathing_scene(preset_id) => {
             let mode = preset_mode(controller, "Breathing")?;
@@ -1393,6 +1463,66 @@ mod tests {
     }
 
     #[test]
+    fn gradient_endpoints_and_transition_are_independent_of_led_count() {
+        for count in [2, 8, 16, 60] {
+            let targets = gradient_targets(&["#FF0000", "#00FF00", "#0000FF"], count).unwrap();
+            assert_eq!(targets.len(), count);
+            assert_eq!(targets[0], color::parse_hex("#FF0000").unwrap());
+            assert_eq!(*targets.last().unwrap(), color::parse_hex("#0000FF").unwrap());
+        }
+        assert_eq!(gradient_targets(&["#000000", "#FFFFFF"], 3).unwrap()[1], 0x808080);
+        assert!(gradient_targets(&["#FFFFFF"], 8).is_err());
+        assert!(gradient_targets(&["#FFFFFF", "invalid"], 8).is_err());
+        assert!(gradient_targets(&["#FFFFFF", "#000000"], 1).is_err());
+    }
+
+    #[test]
+    fn gradient_scenes_write_calibrated_leds_once_and_restore_exactly() {
+        for id in ["peach_cloud", "deep_sea", "rose_nebula", "jade_stream", "autumn_glow", "rain_neon", "opal", "mountain_haze"] {
+            let palette = scene_palette(id).unwrap();
+            let mut ram = fixture_controller(1, vec![fixture_mode(0, "Static", 0, COLOR_MODE_PER_LED)]);
+            ram.location = format!("gradient-test-{id}");
+            let (mut client, server) = mock_sdk(vec![0, 0]);
+            apply_builtin_scene(&mut client, &ram, id).unwrap();
+            let packets = server.join().unwrap();
+            assert_eq!(packets.iter().map(|p| p.0).collect::<Vec<_>>(), vec![1101, 1050]);
+            let raw: Vec<u32> = packets[1].1[6..].chunks_exact(4)
+                .map(|b| u32::from_le_bytes(b.try_into().unwrap())).collect();
+            let targets = gradient_targets(scene_ram_gradient(id), 8).unwrap();
+            assert_eq!(raw, targets.iter().map(|target| color::encoder(&ram).encode(*target, palette.ram_brightness_pct)).collect::<Vec<_>>());
+            assert!(std::collections::HashSet::<_>::from_iter(raw.iter()).len() > 2);
+            ram.colors = raw.clone();
+            let snapshot = sync::capture_state(&ram);
+            assert_eq!(snapshot.led_colors, raw);
+            assert_eq!(snapshot.color_intent.as_ref().unwrap().targets, targets.iter().copied().map(Some).collect::<Vec<_>>());
+            let shown = enrich_controller(&ram, 0, &StudioPrefs::default());
+            assert_eq!(shown.preview_colors, targets.iter().map(|target| sync::orgb_to_hex(*target)).collect::<Vec<_>>());
+            let (mut client, server) = mock_sdk(vec![0, 0]);
+            assert!(sync::restore_controller_from_saved(&mut client, &ram, &snapshot));
+            let restored = server.join().unwrap();
+            assert_eq!(&restored[1].1[6..], &packets[1].1[6..], "restore must not encode the raw snapshot twice");
+            let advertised = scene_palettes().into_iter().find(|p| p.id == id).unwrap();
+            assert_eq!(advertised.ram_gradient, scene_ram_gradient(id));
+        }
+    }
+
+    #[test]
+    fn unsupported_or_rejected_gradient_is_not_reported_as_applied() {
+        let mut ram = fixture_controller(1, vec![fixture_mode(0, "Static", 0, COLOR_MODE_MODE_SPECIFIC)]);
+        let (mut client, server) = mock_sdk(vec![]);
+        assert!(apply_builtin_scene(&mut client, &ram, "deep_sea").unwrap_err().contains("不支持逐灯渐变"));
+        drop(client);
+        assert!(server.join().unwrap().is_empty());
+        ram.modes[0].color_mode = COLOR_MODE_PER_LED;
+        ram.location = "rejected-gradient-test".into();
+        let (mut client, server) = mock_sdk(vec![0, 1]);
+        assert!(apply_builtin_scene(&mut client, &ram, "deep_sea").is_err());
+        drop(client);
+        assert_eq!(server.join().unwrap().len(), 2);
+        assert!(color::current(&ram).is_none());
+    }
+
+    #[test]
     fn new_static_scenes_use_advertised_brightness_and_software_ram_dimming() {
         for id in ["celadon", "sakura", "sand", "bamboo", "glacier", "iris", "terracotta", "crimson_moon"] {
             let palette = scene_palette(id).unwrap();
@@ -1424,7 +1554,7 @@ mod tests {
 
     #[test]
     fn new_breathing_scenes_use_advertised_native_and_software_brightness() {
-        for id in ["aurora", "tide", "firefly", "starlit"] {
+        for id in ["aurora", "tide", "firefly", "starlit", "candlelight", "pine_wind", "moon_tide", "velvet_night"] {
             let palette = scene_palette(id).unwrap();
             let mut board_mode = fixture_mode(0, "Breathing", MODE_FLAG_HAS_BRIGHTNESS | MODE_FLAG_HAS_SPEED, COLOR_MODE_MODE_SPECIFIC);
             board_mode.brightness_min = 20;
@@ -1447,7 +1577,7 @@ mod tests {
 
     #[test]
     fn new_breathing_scenes_reject_missing_mode_without_writing() {
-        for id in ["aurora", "tide", "firefly", "starlit"] {
+        for id in ["aurora", "tide", "firefly", "starlit", "candlelight", "pine_wind", "moon_tide", "velvet_night"] {
             let ram = fixture_controller(1, vec![fixture_mode(0, "Static", 0, COLOR_MODE_PER_LED)]);
             let (mut client, server) = mock_sdk(vec![]);
             assert!(apply_builtin_scene(&mut client, &ram, id).is_err());

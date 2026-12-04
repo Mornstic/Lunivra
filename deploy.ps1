@@ -1,6 +1,32 @@
 param([switch]$Run, [switch]$Background, [string]$SourceExecutable)
 
 $ErrorActionPreference = 'Stop'
+
+function Sync-LunivraLoginStartup {
+    param([string]$RegistryPath, [hashtable]$Entries, [string]$Command,
+          $ServiceConfig, $Service, [string]$OwnerSid, [hashtable]$Changes = @{})
+    $managed = $null -ne $ServiceConfig -and $ServiceConfig.version -eq 1 -and
+        $ServiceConfig.enabled -is [bool] -and $ServiceConfig.enabled -and
+        $ServiceConfig.owner_sid -eq $OwnerSid -and
+        $null -ne $Service -and [string]$Service.Status -eq 'Running' -and
+        [string]$Service.StartType -eq 'Automatic'
+    # Re-read before changing anything: do not overwrite a concurrent user edit.
+    foreach ($name in $Entries.Keys) {
+        $key = Get-Item -LiteralPath $RegistryPath -ErrorAction SilentlyContinue
+        $current = if ($key) { $key.GetValue($name) } else { $null }
+        if ($current -ne $Entries[$name]) { throw "The startup entry '$name' changed during installation." }
+    }
+    foreach ($name in $Entries.Keys) {
+        if ($managed) {
+            Remove-ItemProperty -LiteralPath $RegistryPath -Name $name
+            $Changes[$name] = $null
+        } elseif ($Entries[$name] -ne $Command) {
+            Set-ItemProperty -LiteralPath $RegistryPath -Name $name -Value $Command
+            $Changes[$name] = $Command
+        }
+    }
+}
+
 if (-not $SourceExecutable) {
     & cargo build --locked --release --features tauri/custom-protocol --manifest-path (Join-Path $PSScriptRoot 'src-tauri\Cargo.toml')
     if ($LASTEXITCODE -ne 0) { throw "Build failed with exit code $LASTEXITCODE." }
@@ -49,6 +75,7 @@ $shortcutBackup = Join-Path $backupDir 'Lunivra.lnk'
 if (Test-Path -LiteralPath $shortcutPath) { Copy-Item -LiteralPath $shortcutPath -Destination $shortcutBackup }
 $running = @(Get-CimInstance Win32_Process -Filter "Name='Lunivra.exe' OR Name='OpenRGBStudio.exe'" | Where-Object { $_.ExecutablePath -in @($destination, $legacy) })
 $replaced = $false
+$startupChanges = @{}
 try {
     foreach ($process in $running) { Stop-Process -Id $process.ProcessId }
     foreach ($process in $running) { Wait-Process -Id $process.ProcessId -Timeout 10 -ErrorAction SilentlyContinue }
@@ -64,7 +91,11 @@ try {
     $shortcut.IconLocation = "$destination,0"
     $shortcut.Description = 'Lunivra'
     $shortcut.Save()
-    foreach ($name in $originalStartup.Keys) { Set-ItemProperty -LiteralPath $runPath -Name $name -Value $startupCommand }
+    $serviceConfigPath = Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'Lunivra\service.json'
+    $serviceConfig = if (Test-Path -LiteralPath $serviceConfigPath) { Get-Content -LiteralPath $serviceConfigPath -Raw | ConvertFrom-Json } else { $null }
+    $lightingService = Get-Service -Name LunivraLighting -ErrorAction SilentlyContinue
+    Sync-LunivraLoginStartup -RegistryPath $runPath -Entries $originalStartup -Command $startupCommand `
+        -ServiceConfig $serviceConfig -Service $lightingService -OwnerSid ([Security.Principal.WindowsIdentity]::GetCurrent().User.Value) -Changes $startupChanges
 
     if ($Run) {
         if ($Background) { Start-Process -FilePath $destination -ArgumentList '--background' -WindowStyle Hidden | Out-Null }
@@ -80,7 +111,13 @@ try {
     }
     if (Test-Path -LiteralPath $shortcutBackup) { Copy-Item -LiteralPath $shortcutBackup -Destination $shortcutPath -Force }
     elseif (Test-Path -LiteralPath $shortcutPath) { Remove-Item -LiteralPath $shortcutPath }
-    foreach ($name in $originalStartup.Keys) { Set-ItemProperty -LiteralPath $runPath -Name $name -Value $originalStartup[$name] }
+    foreach ($name in $startupChanges.Keys) {
+        $key = Get-Item -LiteralPath $runPath -ErrorAction SilentlyContinue
+        $current = if ($key) { $key.GetValue($name) } else { $null }
+        if ($current -eq $startupChanges[$name]) {
+            Set-ItemProperty -LiteralPath $runPath -Name $name -Value $originalStartup[$name]
+        }
+    }
     foreach ($process in $running) { Start-Process -FilePath $process.ExecutablePath -ArgumentList '--background' -WindowStyle Hidden | Out-Null }
     throw
 } finally {

@@ -63,6 +63,10 @@ fn restore_on_launch(args: &[String]) -> bool {
     has_launch_flag(args, "--startup") || !has_launch_flag(args, "--background")
 }
 
+fn obsolete_login_launch(args: &[String], service_ready: bool) -> bool {
+    service_ready && has_launch_flag(args, "--startup")
+}
+
 #[cfg(test)]
 mod appearance_tests {
     use super::*;
@@ -93,6 +97,14 @@ mod appearance_tests {
         assert!(restore_on_launch(&[]));
         assert!(restore_on_launch(&["--startup".into()]));
         assert!(!restore_on_launch(&background));
+    }
+
+    #[test]
+    fn only_obsolete_login_launches_exit_when_the_service_is_ready() {
+        assert!(obsolete_login_launch(&["--startup".into()], true));
+        assert!(!obsolete_login_launch(&["--startup".into()], false));
+        assert!(!obsolete_login_launch(&["--background".into()], true));
+        assert!(!obsolete_login_launch(&[], true));
     }
 
     #[test]
@@ -390,6 +402,20 @@ fn main() {
         }
     }
 
+    // Reconcile old installations on launch as well as on explicit service setup.
+    // A legacy login command should not leave an unnecessary tray process behind.
+    if service::managed() {
+        let service_ready = service::get_service_state()
+            .is_ok_and(|state| state.enabled && state.running && state.error.is_none());
+        if service_ready {
+            if let Err(error) = startup::retire_login_startup() {
+                sync::log_info(&format!("Legacy login startup cleanup failed: {error}"));
+            }
+        }
+        if obsolete_login_launch(&args, service_ready) {
+            return;
+        }
+    }
     let startup_mode = restore_on_launch(&args) && !service::managed();
     let without_window = launch_without_window(&args);
 

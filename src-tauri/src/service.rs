@@ -1030,7 +1030,7 @@ pub fn set_service_enabled(app: tauri::AppHandle, enabled: bool) -> Result<Servi
     let state = get_service_state()?;
     if enabled && state.enabled && state.running && state.error.is_none() {
         // Remove only our owned legacy entries after the service is confirmed.
-        crate::startup::set_startup_enabled(false)?;
+        crate::startup::retire_login_startup()?;
         subscribe(move || {
             use tauri::Emitter;
             let _ = app.emit("sync-changed", ());
