@@ -41,39 +41,71 @@ async function main() {
         return Math.round(a + (b - a) * f).toString(16).padStart(2, '0');
       }).join('').toUpperCase();
     });
-    let sequence = 0;
+    let sequence = 0, undo = null;
+    const remember = () => {
+      undo = { controllers: structuredClone(controllers), signature: data.lighting_signature };
+      Object.assign(data.sync, { has_undo:true, undo_signature:undo.signature });
+    };
     window.sceneFixture = { data, calls: [], failNext: false };
     window.__MOCK_INVOKE__ = async (command, args = {}) => {
       window.sceneFixture.calls.push({ command, args: structuredClone(args) });
       if (command === 'get_studio_state') return clone();
       if (command === 'get_service_state') return { installed: true, enabled: true, running: true, needs_update: false, error: null };
       if (command === 'get_lighting_settings') return { mode: 'last', fixed_name: null, has_fixed: false };
+      if (command === 'retry_startup_lighting') {
+        Object.assign(data.sync, { startup_error: null, startup_pending: false, startup_can_retry: false });
+        return clone();
+      }
+      if (command === 'undo_last') {
+        if (!undo) throw Error('Nothing to undo');
+        controllers.splice(0, controllers.length, ...undo.controllers);
+        data.lighting_signature = undo.signature;
+        undo = null;
+        Object.assign(data.sync, { has_undo:false, undo_signature:null });
+        data.action_report = { action:'undo', results:controllers.map(c => ({ device_id:c.id, applied:true })) };
+        return clone();
+      }
       if (command === 'apply_preset') {
         if (window.sceneFixture.failNext) { window.sceneFixture.failNext = false; throw Error('示例设备未接受颜色'); }
         const palette = palettes.find(p => p.id === args.presetId), scene = scenes.find(s => s.id === args.presetId);
         if (!palette || !scene) throw Error('Missing fixture palette');
+        remember();
+        const partial = window.sceneFixture.skipBoard;
+        window.sceneFixture.skipBoard = false;
         controllers.forEach(c => {
+          if (partial && c.role === 'motherboard') return;
           const ram = c.role === 'ram'; c.is_off = false; c.active_mode = scene.mode === 'breathing' ? 1 : 0;
           const active = c.modes[c.active_mode]; active.color_hex = ram ? palette.ram_color : palette.board_color;
           active.brightness_pct = ram ? palette.ram_brightness_pct : palette.board_brightness_pct;
           c.ram_dim_pct = active.brightness_pct;
           c.preview_colors = ram && palette.ram_gradient.length ? sample(palette.ram_gradient) : [];
+          if (c.preview_colors.length) active.color_hex = c.preview_colors[0];
         });
         data.lighting_signature = 'scene-fixture-' + (++sequence);
-        data.action_report = { action: 'scene', results: controllers.map(c => ({ device_id: c.id, device_name: c.friendly_name, applied: true, detail: '' })) };
+        data.action_report = { action: 'scene', results: controllers.map(c => ({ device_id: c.id, device_name: c.friendly_name, applied: !(partial && c.role === 'motherboard'), detail: '' })) };
         return clone();
       }
       if (command === 'apply_mode') {
         const req = args.req || {};
+        if (req.record_undo) remember();
         controllers.filter(c => req.device_ids?.includes(c.id)).forEach(c => {
           if (req.brightness_pct != null) { c.modes[c.active_mode].brightness_pct = req.brightness_pct; c.ram_dim_pct = req.brightness_pct; }
           if (req.color_hex) { c.modes[c.active_mode].color_hex = req.color_hex; c.preview_colors = []; }
         });
+        if (window.sceneFixture.externalEdit) {
+          controllers[0].preview_colors[3] = '#FFFFFF';
+          window.sceneFixture.externalEdit = false;
+        }
         data.lighting_signature = 'scene-adjusted-' + (++sequence);
         data.action_report = { action: 'mode', results: controllers.map(c => ({ device_id: c.id, applied: true, detail: '' })) };
         return clone();
       }
-      if (command === 'update_prefs') { if (args.appearance) data.prefs.appearance = args.appearance; return clone(); }
+      if (command === 'update_prefs') {
+        if (args.caseSync != null) data.prefs.case_sync = args.caseSync;
+        if (args.ramSync != null) data.prefs.ram_sync = args.ramSync;
+        if (args.appearance) data.prefs.appearance = args.appearance;
+        return clone();
+      }
       if (['close_main_window', 'start_dragging'].includes(command)) return null;
       throw Error('Unexpected fixture command: ' + command);
     };
@@ -119,32 +151,121 @@ async function main() {
     for (let i = 0; i < 100; i++) { if (await ev('document.querySelectorAll("#presetGrid .scene-tile-main").length === 34')) break; await sleep(50); }
     await ev('document.fonts.ready');
     check('All 34 scene choices render', await ev('document.querySelectorAll("#presetGrid .scene-tile-main").length === 34'));
+    await ev('Object.assign(sceneFixture.data.sync, { startup_pending:true, startup_can_retry:true, startup_error:"主板与风扇灯光未恢复" }); window.dispatchEvent(new Event("focus"))');
+    await sleep(150);
+    check('Partial startup failure offers an independent retry while some lights are on',
+      await ev('!startupRecovery.classList.contains("hidden") && startupRecoveryMessage.textContent.includes("主板与风扇") && quickOffBtn.textContent === "关灯"'));
+    await click('#retryStartupLightingBtn'); await sleep(150);
+    check('Retry applies the startup policy and clears the notice on success',
+      await ev('startupRecovery.classList.contains("hidden") && sceneFixture.calls.filter(c => c.command === "retry_startup_lighting").length === 1 && !sceneFixture.calls.some(c => ["turn_off_now","apply_preset"].includes(c.command))'));
     for (const theme of ['light', 'dark']) {
       await ev(`sceneFixture.data.prefs.appearance = '${theme}'; window.dispatchEvent(new Event('focus'))`);
       await sleep(100);
       check('Actual product appearance is ' + theme, await ev(`document.documentElement.dataset.theme === '${theme}'`));
       await click('#allScenesBtn');
       check('All 34 gallery entries render in ' + theme, await ev('document.querySelectorAll("#sceneLibraryGrid .scene-tile-main").length === 34'));
+      await ev('window.originalCards = [...document.querySelectorAll(".scene-tile-main,.scene-favorite")]');
       for (const id of addedIds) {
         await click(`#sceneLibraryGrid [data-scene-id="${id}"]`); await sleep(65);
         assert(await ev(`document.documentElement.dataset.theme === '${theme}'`), 'Scene update reset the theme');
         check(id + ' applies and stays selected in ' + theme, await ev(`document.querySelector('#sceneLibraryGrid [data-scene-id="${id}"]').getAttribute('aria-pressed') === 'true'`));
         if (gradients.has(id)) check(id + ' has four truthful colour chips in ' + theme, await ev(`document.querySelector('#sceneLibraryGrid [data-scene-id="${id}"] .scene-palette').children.length === 4`));
       }
+      await click('#sceneLibraryGrid [data-scene-id="peach_cloud"]');
       await click('#sceneLibraryGrid [data-scene-id="deep_sea"]'); await sleep(100);
+      check('Selection preserves every card and favorite in ' + theme, await ev('originalCards.length === 102 && originalCards.every(c => c.isConnected)'));
+      check('Undo names the verified previous scene in ' + theme, await ev('galleryUndoLabel.textContent === "回到桃云" && !galleryUndoBtn.classList.contains("hidden")'));
+      check('Selection never covers the next card in ' + theme, await ev('toast.classList.contains("hidden") && galleryStatus.classList.contains("hidden")'));
       await ev('sceneLibraryGrid.scrollTop = 0'); await shot('gallery-' + theme);
       await click('#closeSceneLibraryBtn');
       check('RAM preview has eight real target stops in ' + theme, await ev('ramLed0.style.fill.includes("#ramTargetGradient0") && ramTargetGradient0.children.length === 8 && ramTargetGradient0.firstElementChild.getAttribute("stop-color") === "#62C1BF" && ramTargetGradient0.lastElementChild.getAttribute("stop-color") === "#927BD2"'));
       check('Home identifies a static gradient in ' + theme, await ev('heroMode.textContent === "内存渐变 · 静态常亮"'));
       check('Effect row does not describe a gradient as one solid colour in ' + theme, await ev('rowModeName.textContent === "多色常亮"'));
       await shot('home-gradient-' + theme);
+      await click('#targetSeg [data-target="ram"]'); await sleep(100);
+      check('RAM selector and target tabs have separate hit areas in ' + theme,
+        await ev('!ramSeg.classList.contains("hidden") && targetSeg.getBoundingClientRect().top - ramSeg.getBoundingClientRect().bottom >= 12 && ramSeg.getBoundingClientRect().top > heroMode.getBoundingClientRect().bottom'));
+      check('Scope and gradient survive RAM selection in ' + theme,
+        await ev('masterLabel.textContent === "内存亮度" && rowColorText.textContent === "内存渐变" && masterSlider.getAttribute("aria-label") === masterLabel.textContent'));
+      await shot('ram-' + theme);
+      await click('#ramSeg button:nth-child(2)'); await sleep(90);
+      check('Single device brightness is labelled in ' + theme, await ev('masterLabel.textContent === "内存 1 亮度"'));
+      await click('#ramSeg button:first-child');
+      await click('#openColor'); await sleep(230);
+      check('Two identical gradients still warn before changing to one colour in ' + theme,
+        await ev('colorMixedNote.offsetHeight > 0 && colorMixedNote.textContent.includes("单色") && getComputedStyle(colorMixedNote,"::before").backgroundImage.includes("linear-gradient")'));
+      await shot('color-' + theme);
+      await click('#backBtn'); await click('#openModes'); await sleep(220);
+      check('Modes describe the actual gradient in ' + theme, await ev('modeShowcaseTitle.textContent === "多色常亮" && document.querySelector("#modeList .active .m-label").textContent === "多色常亮"'));
+      await shot('modes-' + theme);
+      await click('#backBtn'); await click('#targetSeg [data-target="global"]'); await sleep(120);
     }
     await ev('masterSlider.value = "47"; masterSlider.dispatchEvent(new Event("input", {bubbles:true})); masterSlider.dispatchEvent(new Event("change", {bubbles:true}))');
     await sleep(350);
     check('Brightness adjustment preserves the gradient instead of sending a solid colour', await ev('sceneFixture.calls.filter(c=>c.command==="apply_mode").length > 0 && sceneFixture.calls.filter(c=>c.command==="apply_mode").every(c=>!c.args.req.color_hex) && ramLed0.style.fill.includes("#ramTargetGradient0")'));
-    await click('#allScenesBtn'); await ev('sceneFixture.failNext = true');
+    check('Brightness retains source without claiming an exact match', await ev('heroTitle.textContent === "深海" && heroMode.textContent.includes("已调亮度") && !presetGrid.querySelector(".playing")'));
+    await ev('window.dispatchEvent(new Event("focus"))'); await sleep(130);
+    check('Source survives a settled readback', await ev('heroTitle.textContent === "深海" && heroMode.textContent.includes("已调亮度")'));
+    await shot('adjusted');
+    await click('#allScenesBtn'); await sleep(180);
+    await ev('galleryUndoBtn.focus()'); await click('#galleryUndoBtn'); await sleep(120);
+    check('Undo restores only a verified exact match and keeps focus in the dialog', await ev('galleryCurrentName.textContent === "深海" && sceneLibraryGrid.querySelector(".playing [data-scene-id=deep_sea]") && document.activeElement === closeSceneLibraryBtn && galleryUndoBtn.classList.contains("hidden")'));
+    const key = async (key, code, text) => {
+      for (const type of ['rawKeyDown', ...(text ? ['char'] : []), 'keyUp']) {
+        await send('Input.dispatchKeyEvent', { type, key, code:key, windowsVirtualKeyCode:code, ...(type === 'char' ? {text} : {}) });
+      }
+    };
+    await ev('sceneLibraryGrid.querySelector("[data-scene-id=rose_nebula]").focus()');
+    await key('Enter', 13, '\r'); await sleep(150);
+    check('Enter selects and retains card focus', await ev('galleryCurrentName.textContent === "玫瑰星云" && document.activeElement.dataset.sceneId === "rose_nebula"'));
+    await key('Escape', 27); await sleep(80);
+    check('Escape returns focus to the opener', await ev('sceneLibraryModal.classList.contains("hidden") && document.activeElement === allScenesBtn'));
+    await click('#allScenesBtn'); await sleep(140);
+    await click('#galleryUndoBtn'); await sleep(120);
+    check('Undo uses the captured snapshot, not a second preset write', await ev('galleryCurrentName.textContent === "深海" && sceneFixture.calls.filter(c=>c.command === "undo_last").length === 2'));
+    const originalGridY = await ev('sceneLibraryGrid.getBoundingClientRect().y');
+    await ev('sceneFixture.failNext = true');
     await click('#sceneLibraryGrid [data-scene-id="peach_cloud"]'); await sleep(100);
+    check('Rejected scene keeps prior confirmed selection and reports the failure inline',
+      await ev('!galleryStatus.classList.contains("hidden") && galleryCurrentName.textContent === "深海" && galleryStatus.textContent.includes("未接受颜色")'));
     check('Rejected scene is not marked as current', await ev('!document.querySelector("#sceneLibraryGrid [data-scene-id=peach_cloud]").closest(".scene-tile").classList.contains("playing")'));
+    check('Failure feedback leaves the next target in place', await ev('sceneLibraryGrid.getBoundingClientRect().y') === originalGridY);
+    await ev('sceneFixture.skipBoard = true');
+    await click('#sceneLibraryGrid [data-scene-id="peach_cloud"]'); await sleep(100);
+    check('Partial success identifies the board and clears the exact marker', await ev('galleryStatus.textContent.includes("主板与风扇") && !sceneLibraryGrid.querySelector(".playing") && galleryCurrentName.textContent === "多色常亮"'));
+    await click('#galleryUndoBtn'); await sleep(100);
+    await click('#sceneLibraryGrid [data-scene-id="rose_nebula"]');
+    await ev('delete sceneFixture.data.sync.undo_signature; window.dispatchEvent(new Event("focus"))'); await sleep(140);
+    check('Older services cannot promise a previous scene name', await ev('galleryUndoLabel.textContent === "撤销上一步"'));
+    await click('#galleryUndoBtn'); await sleep(100);
+    check('Unverified undo does not invent a name', await ev('!sceneLibraryGrid.querySelector(".playing") && galleryCurrentName.textContent === "多色常亮"'));
+    await click('#closeSceneLibraryBtn');
+    await send('Emulation.setDeviceMetricsOverride', { width: 380, height: 650, deviceScaleFactor: 1.25, mobile: false });
+    await click('#targetSeg [data-target="ram"]'); await sleep(100);
+    await click('#ramSeg button:nth-child(2)'); await sleep(100);
+    await click('#presetGrid [data-scene-id="deep_sea"]'); await sleep(100);
+    const brightness = value => ev(`masterSlider.value = ${value}; masterSlider.dispatchEvent(new Event("input")); masterSlider.dispatchEvent(new Event("change"))`);
+    await brightness(49); await sleep(100);
+    check('Narrow view keeps both selectors reachable and brightness changes only RAM 1',
+      await ev('targetSeg.getBoundingClientRect().top - ramSeg.getBoundingClientRect().bottom >= 12 && ramSeg.getBoundingClientRect().top > heroMode.getBoundingClientRect().bottom && sceneFixture.calls.filter(c=>c.command==="apply_mode").at(-1).args.req.device_ids.join() === "0" && heroMode.textContent.includes("已调亮度")'));
+    await ev('sceneFixture.externalEdit = true');
+    await brightness(52); await sleep(110);
+    check('Concurrent colour change prevents a false source label', await ev('heroTitle.textContent === "多色常亮" && !presetGrid.querySelector(".playing")'));
+    await ev('sceneFixture.data.prefs.preview_motion = true; window.dispatchEvent(new Event("focus"))'); await sleep(130);
+    await click('#presetGrid [data-scene-id="candlelight"]'); await sleep(220);
+    const activePreview = 'lightWindow.getAnimations({subtree:true}).filter(a=>a.animationName && a.playState==="running")';
+    check('Breathing LEDs run while the preview is visible', await ev(activePreview + '.some(a=>a.animationName==="ledBreath")'));
+    await click('#allScenesBtn'); await sleep(210);
+    check('Gallery suspends covered LEDs and fans', await ev(activePreview + '.length === 0'));
+    await click('#closeSceneLibraryBtn'); await sleep(210);
+    check('Closing the gallery resumes the visible preview', await ev(activePreview + '.some(a=>a.animationName==="ledBreath")'));
+    await ev('sceneFixture.data.prefs.preview_motion = false; window.dispatchEvent(new Event("focus"))'); await sleep(130);
+    await click('#allScenesBtn'); await sleep(130);
+    await click('#sceneLibraryGrid .scene-favorite');
+    await click('.gallery-filters [data-filter=mine]');
+    await ev('sceneLibraryGrid.querySelector(".scene-tile:not([hidden]) .scene-favorite").focus();document.activeElement.click()');
+    check('Removing the last favorite leaves focus on the active filter', await ev('document.activeElement.dataset.filter === "mine" && sceneLibraryGrid.classList.contains("hidden")'));
+    await click('.gallery-filters [data-filter=all]');
     await ev('sceneFixture.data.scene_palettes = sceneFixture.data.scene_palettes.filter(p=>!'+JSON.stringify(addedIds)+'.includes(p.id)); window.dispatchEvent(new Event("focus"))'); await sleep(200);
     check('Older service disables every new scene', await ev(JSON.stringify(addedIds)+'.every(id=>document.querySelector(`#sceneLibraryGrid [data-scene-id="${id}"]`).disabled)'));
     await send('Emulation.setDeviceMetricsOverride', { width: 380, height: 700, deviceScaleFactor: 2, mobile: false });

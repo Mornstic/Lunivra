@@ -28,6 +28,10 @@ static SYNC_GENERATION: AtomicU64 = AtomicU64::new(0);
 static SYNC_WORKER_RUNNING: AtomicBool = AtomicBool::new(false);
 static SUSPENDED: AtomicBool = AtomicBool::new(false);
 
+pub(crate) fn is_suspended() -> bool {
+    SUSPENDED.load(Ordering::SeqCst)
+}
+
 #[derive(Debug, PartialEq)]
 enum PowerAction { None, Startup, Off, Resume }
 fn planned_action(paused: bool, suspended: bool, display: i32, pending: bool, ready: bool) -> PowerAction {
@@ -135,7 +139,12 @@ pub fn request_reconcile() {
         let display = sync::LAST_DISPLAY_STATE.load(Ordering::SeqCst);
         let result = match planned_action(sync::PAUSED.load(Ordering::SeqCst), SUSPENDED.load(Ordering::SeqCst),
             display, sync::startup_restore_pending(), sync::startup_restore_ready()) {
-            PowerAction::Startup => Some(sync::restore_pending_startup()),
+            PowerAction::Startup if !crate::service::boot_recovery_running() => {
+                let result = sync::restore_pending_startup();
+                sync::publish_startup_failure(&result);
+                Some(result)
+            }
+            PowerAction::Startup => None,
             PowerAction::Off => Some(sync::turn_off_lights(false)),
             PowerAction::Resume => Some(sync::restore_lights(false)),
             PowerAction::None => None,
@@ -145,7 +154,6 @@ pub fn request_reconcile() {
                 Ok(true) => {},
                 Ok(false) => sync::log_info("Power sync was incomplete; saved state retained"),
                 Err(error) => {
-                    if sync::startup_restore_pending() { sync::set_startup_error(Some(format!("启动灯光未恢复：{error}"))); }
                     sync::log_info(&format!("Power sync failed: {error}"));
                 },
             }

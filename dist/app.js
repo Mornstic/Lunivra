@@ -69,8 +69,11 @@
     lightingSaving: false,
     lightingError: null,
     memoryErrorShown: null,
+    startupRecoveryBusy: false,
     gestureSerial: 0,
     activePreset: null,
+    adjustedPreset: null,
+    previousScene: null,
     sceneApplying: null,
     returnFocus: null,
     modalReturnFocus: null,
@@ -116,6 +119,19 @@
     el.classList.remove("hidden");
     clearTimeout(el._t);
     el._t = setTimeout(() => el.classList.add("hidden"), 3800);
+  }
+
+  function renderStartupRecovery(sync) {
+    const message = sync.startup_error;
+    const button = $("retryStartupLightingBtn");
+    const visible = !!message || state.startupRecoveryBusy;
+    const text = state.startupRecoveryBusy ? "正在恢复启动灯光…"
+      : message?.replace(/，可选择场景或点击开灯重试$/, "") || "";
+    const status = $("startupRecoveryMessage");
+    if (status.textContent !== text) status.textContent = text;
+    $("startupRecovery").classList.toggle("hidden", !visible);
+    button.classList.toggle("hidden", !sync.startup_can_retry);
+    button.disabled = state.startupRecoveryBusy || !!state.sceneApplying;
   }
 
   function renderStartup() {
@@ -254,14 +270,14 @@
     }
   }
 
-  function reportAction(data, successMessage = "") {
+  function reportAction(data, successMessage = "", notify = showToast) {
     const results = data && data.action_report && data.action_report.results;
     if (!Array.isArray(results)) {
-      showToast("无法确认设备是否收到指令");
+      notify("无法确认设备是否收到指令");
       return false;
     }
     if (results.length === 0) {
-      showToast("没有检测到可控制的灯光设备");
+      notify("没有检测到可控制的灯光设备");
       return false;
     }
     const failures = results.filter((item) => !item.applied);
@@ -270,15 +286,15 @@
       const first = failures[0];
       const device = (data.controllers || []).find((item) => item.id === first.device_id);
       const label = device?.friendly_name || first.device_name;
-      const prefix = succeeded ? `部分设备未接收 (${succeeded}/${results.length})` : "未能应用";
-      showToast(`${prefix}：${label}，${first.detail || "请检查设备连接"}`);
+      const prefix = succeeded ? `${label} 未应用（${succeeded}/${results.length} 已完成）` : `${label} 未能应用`;
+      notify(`${prefix}，${first.detail || "请检查设备连接"}`);
       return false;
     }
     if (!data.connected) {
-      showToast("指令已发送，但无法重新读取设备状态");
+      notify("指令已发送，但无法重新读取设备状态");
       return false;
     }
-    if (successMessage) showToast(successMessage);
+    if (successMessage) notify(successMessage);
     return true;
   }
 
@@ -373,17 +389,31 @@
     try { localStorage.removeItem(SCENE_MEMORY_KEY); } catch {}
   }
 
-  function rememberActiveScene(id) {
-    state.activePreset = id;
+  function presetById(id) {
+    return id && (BUILTIN_PRESETS.find(p => p.id === id) || state.data?.prefs?.custom_presets?.find(p => p.id === id));
+  }
+
+  function currentScene() {
+    const id = state.activePreset || state.adjustedPreset;
+    const signature = state.data?.lighting_signature;
+    return id && signature && state.data.connected && !state.data.prefs_error && !state.data.sync?.startup_pending
+      ? { id, signature, adjusted: !!state.adjustedPreset } : null;
+  }
+
+  function rememberActiveScene(id, adjusted = false) {
+    // A source name is useful after a brightness edit. Only exact matches get a checkmark.
+    state.activePreset = adjusted ? null : id;
+    state.adjustedPreset = adjusted ? id : null;
     const signature = state.data?.lighting_signature;
     if (!id || !state.data?.connected || !signature || state.data.prefs_error) {
       forgetRememberedScene();
       return;
     }
-    try { localStorage.setItem(SCENE_MEMORY_KEY, JSON.stringify({ id, signature })); } catch {}
+    try { localStorage.setItem(SCENE_MEMORY_KEY, JSON.stringify({ id, signature, adjusted })); } catch {}
   }
 
   function reconcileRememberedScene() {
+    state.adjustedPreset = null;
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(SCENE_MEMORY_KEY) || "null"); } catch {}
     if (!saved || typeof saved.id !== "string" || typeof saved.signature !== "string") {
@@ -399,7 +429,8 @@
     const exists = BUILTIN_PRESETS.some((preset) => preset.id === saved.id)
       || (state.data.prefs?.custom_presets || []).some((preset) => preset.id === saved.id);
     if (exists && state.data.lighting_signature === saved.signature) {
-      state.activePreset = saved.id;
+      state.activePreset = saved.adjusted === true ? null : saved.id;
+      state.adjustedPreset = saved.adjusted === true ? saved.id : null;
     } else {
       state.activePreset = null;
       forgetRememberedScene();
@@ -408,10 +439,10 @@
 
   function clearPreset() {
     forgetRememberedScene();
-    if (state.activePreset !== null) {
-      state.activePreset = null;
-      if (state.screen === "main") renderScenes();
+    if (state.activePreset || state.adjustedPreset) {
+      state.activePreset = state.adjustedPreset = null;
       renderHeroText();
+      if (state.screen === "main") renderScenes();
     }
   }
 
@@ -504,19 +535,58 @@
     }));
   }
 
+  function targetColors(controller) {
+    const mode = activeModeOf(controller);
+    if (!mode || controller.is_off || mode.color_mode === 0) return [];
+    // Use the intended LED colours. Brightness-calibrated output bytes are not palette stops.
+    const colors = mode.name === "Direct" ? controller.zones?.filter(z => !z.hidden).map(z => z.color_hex)
+      : controller.role === "ram" && mode.color_mode === 1 ? controller.preview_colors : null;
+    return (colors?.length ? colors : [mode.color_hex]).filter(hex => /^#[0-9a-f]{6}$/i.test(hex));
+  }
+
+  function hasRamGradient(c) {
+    return c.role === "ram" && new Set(targetColors(c)).size > 1;
+  }
+
+  function staticGradient(targets) {
+    return targets.some(hasRamGradient) && targets.every(c => !c.is_off && activeModeOf(c)?.name === "Static");
+  }
+
+  function targetStrip(targets) {
+    const colors = [...new Set(targets.flatMap(targetColors))];
+    return colors.length > 1 ? `linear-gradient(100deg, ${colors.join(",")})` : colors[0] || "var(--secondary)";
+  }
+
+  function sceneContent(data) {
+    // Preserve the source only when mode, device membership and intended colours survive a brightness write.
+    return JSON.stringify(data.controllers.map(c => {
+      const m = activeModeOf(c);
+      return [c.id, c.name, c.role, c.is_off, c.led_count, c.active_mode, m?.name, m?.color_mode,
+        m?.speed_pct, m?.direction, targetColors(c)];
+    }).sort((a, b) => a[0] - b[0]));
+  }
+
+  function effectLabel(targets) {
+    const labels = targets.map(c => c.is_off ? "已关闭" : (activeModeOf(c)?.label_zh || "状态未知"));
+    return !state.data?.connected ? "未连接" : !labels.length ? "暂无设备"
+      : staticGradient(targets) ? "多色常亮" : new Set(labels).size > 1 ? "多种灯效"
+      : labels[0] === "已关闭" ? "灯光已关闭" : labels[0];
+  }
+
   function renderHeroText() {
     const { ids } = getActiveTargets();
-    const targets = ((state.data && state.data.controllers) || []).filter((controller) => ids.includes(controller.id));
-    const labels = targets.map((controller) => controller.is_off ? "已关闭" : (activeModeOf(controller)?.label_zh || "状态未知"));
-    const modeLabel = !state.data?.connected ? "未连接" : !labels.length ? "暂无设备" : labels.length > 1 && new Set(labels).size > 1 ? "多种灯效" : labels[0] === "已关闭" ? "灯光已关闭" : labels[0];
-    const preset = state.activePreset && state.data?.connected
-      ? [...BUILTIN_PRESETS, ...(state.data.prefs?.custom_presets || [])].find((item) => item.id === state.activePreset)
-      : null;
+    const targets = (state.data?.controllers || []).filter(c => ids.includes(c.id));
+    const modeLabel = effectLabel(targets);
+    const gradient = staticGradient(targets);
+    const preset = state.data?.connected && presetById(state.activePreset || state.adjustedPreset);
     const title = preset?.name || modeLabel;
     $("heroTitle").textContent = title;
     $("heroTitle").title = title;
-    $("heroMode").textContent = preset ? (preset.mode === "gradient" ? "内存渐变 · 静态常亮" : modeLabel) : "";
+    $("heroTitle").classList.toggle("long-title", title.length > 5);
+    const detail = gradient ? (state.adjustedPreset ? "内存渐变" : "内存渐变 · 静态常亮") : modeLabel;
+    $("heroMode").textContent = preset ? detail + (state.adjustedPreset ? " · 已调亮度" : "") : "";
     $("heroMode").classList.toggle("hidden", !preset);
+    $("lightWindow").style.setProperty("--target-strip", targetStrip(targets));
   }
 
   function renderLightWindow() {
@@ -726,11 +796,27 @@
       return;
     }
     const payload = next.req;
+    const source = payload.brightness_pct != null ? currentScene() : null;
+    const before = source && sceneContent(state.data);
+    if (payload.record_undo) state.previousScene = source;
     state.modeInFlight = true;
     try {
       state.data = await invoke("apply_mode", { req: payload });
-      reportAction(state.data);
+      const applied = reportAction(state.data);
+      if (source && (state.activePreset || state.adjustedPreset) === source.id) {
+        if (!applied || !state.data.lighting_signature || state.data.prefs_error || state.data.sync?.startup_pending
+            || before !== sceneContent(state.data)) clearPreset();
+        else {
+          const changed = source.adjusted || state.data.lighting_signature !== source.signature;
+          if (!state.modeQueue.length) rememberActiveScene(source.id, changed);
+          else if (changed) {
+            state.activePreset = null;
+            state.adjustedPreset = source.id;
+          }
+        }
+      }
     } catch (e) {
+      if (source) clearPreset();
       showToast("指令下发失败: " + String(e));
       if (!state.modeQueue.length) {
         try { state.data = await invoke("get_studio_state"); } catch {}
@@ -926,17 +1012,78 @@
       || !!state.data?.scene_palettes?.some(palette => palette.id === id);
   }
 
+  function sceneMessage(message) {
+    const status = $("galleryStatus");
+    status.textContent = status.title = message;
+    status.classList.toggle("hidden", !message);
+    if (message && $("sceneLibraryModal").classList.contains("hidden")) showToast(message);
+  }
+
+  function undoSource() {
+    const prev = state.previousScene, sync = state.data?.sync;
+    return sync?.has_undo && prev && prev.signature === sync.undo_signature && presetById(prev.id) ? prev : null;
+  }
+
+  function renderUndo() {
+    const button = $("galleryUndoBtn");
+    const available = state.data?.connected && state.data.controllers?.length && state.data.sync?.has_undo;
+    if (!available && button === document.activeElement) $("closeSceneLibraryBtn").focus({ preventScroll: true });
+    button.classList.toggle("hidden", !available);
+    const prev = undoSource();
+    const name = prev && !prev.adjusted && prev.id !== state.activePreset && presetById(prev.id).name;
+    const text = name ? `回到${name}` : "撤销上一步";
+    $("galleryUndoLabel").textContent = button.title = text;
+  }
+
+  async function recoverSceneReadback(error) {
+    try {
+      state.data = await invoke("get_studio_state");
+      reconcileRememberedScene();
+    } catch {
+      state.data = { ...state.data, connected: false, controllers: [], error: String(error) };
+      reconcileRememberedScene();
+    }
+    renderAll();
+    sceneMessage(String(error));
+  }
+
+  async function undoLighting() {
+    if (state.sceneApplying || !state.data?.sync?.has_undo) return;
+    state.sceneApplying = "undo";
+    reflectScenePending();
+    sceneMessage("");
+    try {
+      await waitForModeIdle();
+      const previous = undoSource();
+      state.data = await invoke("undo_last");
+      const success = reportAction(state.data, "", sceneMessage);
+      if (success && previous && state.data.lighting_signature === previous.signature) {
+        rememberActiveScene(previous.id, previous.adjusted);
+      } else if (actionChangedAny(state.data)) clearPreset();
+      else reconcileRememberedScene();
+      if (success && $("sceneLibraryModal").classList.contains("hidden")) showToast("已撤销上一步");
+      renderAll();
+    } catch (error) {
+      await recoverSceneReadback(error);
+    } finally {
+      state.sceneApplying = null;
+      reflectScenePending();
+    }
+  }
+
   function reflectScenePending() {
     const pending = state.sceneApplying;
-    const available = !!state.data?.connected && !!state.data.controllers?.length;
-    document.querySelectorAll(".scene-tile-main, .scene-tile.is-add, .tile-del").forEach((button) => {
-      button.disabled = !available || !!pending || (button.classList.contains("scene-tile-main") && !sceneSupported(button.dataset.sceneId));
-      if (button.classList.contains("scene-tile-main")) {
-        const applying = !!pending && button.dataset.sceneId === pending;
-        button.closest(".scene-tile")?.classList.toggle("is-applying", applying);
-        button.setAttribute("aria-busy", String(applying));
+    $("allScenesBtn").inert = !!pending && $("sceneLibraryModal").classList.contains("hidden");
+    // Native disabled removes keyboard focus. Gate commands and mark only the busy card.
+    for (const row of [$("presetGrid"), $("sceneLibraryGrid")]) {
+      row.setAttribute("aria-busy", String(!!pending));
+      const button = row._buttons?.get(pending) || row.querySelector(".is-applying .scene-tile-main");
+      if (button) {
+        button.closest(".scene-tile").classList.toggle("is-applying", !!pending);
+        button.setAttribute("aria-busy", String(!!pending));
       }
-    });
+    }
+    $("galleryUndoBtn").setAttribute("aria-disabled", String(!!pending));
     ["targetSeg", "ramSeg", "blinkBtn", "masterSlider", "openModes", "openColor", "addSceneBtn", "settingsBtn"]
       .forEach((id) => { $(id).inert = !!pending; });
     document.querySelector(".dock").inert = !!pending;
@@ -945,6 +1092,8 @@
   function populateSceneCollection(row, customs, available, signature, inLibrary) {
     const scrollLeft = row.scrollLeft;
     row._sceneSignature = signature;
+    row._buttons = new Map();
+    row._selected = state.activePreset;
     row.innerHTML = "";
 
     const makeTile = (preset, custom) => {
@@ -954,6 +1103,7 @@
       main.type = "button";
       main.className = "scene-tile-main";
       main.dataset.sceneId = preset.id;
+      row._buttons.set(preset.id, main);
       const supported = sceneSupported(preset.id);
       main.disabled = !available || !supported;
       const behavior = custom ? customSceneBehavior(preset) : (preset.mode || "static");
@@ -963,7 +1113,7 @@
       main.title = behavior === "wave" ? "图片表示氛围，动态色彩由设备产生" : `图片表示氛围；目标配色：主板 ${sceneColors.front[0]} · 内存 ${[...new Set(sceneColors.ram)].join(" → ")}。实际光色因设备而异`;
       const behaviorLabel = behavior === "wave" ? "流动，实际色彩由设备产生" : behavior === "breathing" ? "呼吸" : behavior === "gradient" ? "内存静态渐变" : "常亮";
       const paletteLabel = behavior === "wave" ? "" : `，主板目标色 ${sceneColors.front[0]}，内存目标色 ${[...new Set(sceneColors.ram)].join("、")}`;
-      main.setAttribute("aria-label", `场景 ${preset.name}，${behaviorLabel}${paletteLabel}`);
+      main.setAttribute("aria-label", `${custom ? "已存设备" : "整机"}场景 ${preset.name}，${behaviorLabel}${paletteLabel}`);
       main.setAttribute("aria-pressed", String(state.activePreset === preset.id));
 
       const art = document.createElement("span");
@@ -994,6 +1144,7 @@
       const name = document.createElement("span");
       name.className = "tile-name";
       name.textContent = preset.name;
+      if (behavior === "wave" || behavior === "breathing") name.dataset.kind = behavior === "wave" ? "流动" : "呼吸";
       main.append(art, name);
       if (available && !supported) {
         main.title = "请在设置中更新系统后台，以使用此场景";
@@ -1001,31 +1152,27 @@
       }
       main.addEventListener("click", async () => {
         if (state.sceneApplying) return;
-        const restoreFocus = document.activeElement === main;
         state.sceneApplying = preset.id;
         reflectScenePending();
-        showToast(`正在应用「${preset.name}」…`);
+        sceneMessage("");
         try {
           await waitForModeIdle();
           state.zoneIdx = null;
+          const previous = currentScene();
           state.data = await invoke("apply_preset", { presetId: preset.id });
-          if (reportAction(state.data, `已向设备发送「${preset.name}」`)) rememberActiveScene(preset.id);
-          else clearPreset();
-          renderAll(true);
-          if (inLibrary && state.activePreset) {
-            // Keep the collection open so another scene can be explored immediately.
-            const selected = [...$("presetGrid").querySelectorAll(".scene-tile-main")].find((button) => button.dataset.sceneId === preset.id);
-            selected?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+          state.previousScene = previous;
+          if (reportAction(state.data, "", sceneMessage)) rememberActiveScene(preset.id);
+          else reconcileRememberedScene();
+          renderAll();
+          if (inLibrary && state.activePreset === preset.id) {
+            $("presetGrid")._buttons.get(preset.id)?.scrollIntoView({ block: "nearest", inline: "nearest",
+              behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
           }
-        } catch (e) {
-          clearPreset();
-          showToast("切换失败: " + String(e));
+        } catch (error) {
+          await recoverSceneReadback("切换失败，" + (error?.message || String(error)));
         } finally {
           state.sceneApplying = null;
           reflectScenePending();
-          if (restoreFocus && !inLibrary) {
-            [...$("presetGrid").querySelectorAll(".scene-tile-main")].find((button) => button.dataset.sceneId === preset.id)?.focus({ preventScroll: true });
-          }
         }
       });
       tile.appendChild(main);
@@ -1039,6 +1186,7 @@
         manage.setAttribute("aria-label", `管理场景 ${preset.name}`);
         manage.addEventListener("click", (ev) => {
           ev.stopPropagation();
+          if (state.sceneApplying) return;
           if (inLibrary) closeSceneLibrary();
           openManagePreset(preset);
         });
@@ -1056,7 +1204,7 @@
     add.className = "scene-tile is-add";
     add.disabled = !available;
     add.innerHTML = `<span class="tile-art"><span class="plus">+</span></span><span class="tile-name">存为场景</span>`;
-    add.addEventListener("click", () => { if (inLibrary) closeSceneLibrary(); openPresetModal(); });
+    add.addEventListener("click", () => { if (state.sceneApplying) return; if (inLibrary) closeSceneLibrary(); openPresetModal(); });
     row.appendChild(add);
     if (!inLibrary) row.scrollLeft = scrollLeft;
   }
@@ -1065,20 +1213,33 @@
     const row = $("presetGrid");
     const customs = (state.data && state.data.prefs && state.data.prefs.custom_presets) || [];
     const available = !!state.data?.connected && !!state.data.controllers?.length;
-    // Slider updates shouldn't recreate the scene choices or remove their focus.
-    const signature = JSON.stringify([state.activePreset, customs, available, state.data?.scene_palettes]);
-    if (row._sceneSignature !== signature) populateSceneCollection(row, customs, available, signature, false);
+    const signature = JSON.stringify([customs, available, state.data?.scene_palettes]);
     const library = $("sceneLibraryGrid");
-    const rebuildLibrary = !$("sceneLibraryModal").classList.contains("hidden") && library._sceneSignature !== signature;
-    const libraryScrollTop = library.scrollTop;
-    if (rebuildLibrary) {
-      populateSceneCollection(library, customs, available, signature, true);
+    const open = !$("sceneLibraryModal").classList.contains("hidden");
+    const rebuild = open && library._sceneSignature !== signature;
+    const scrollTop = rebuild ? library.scrollTop : 0;
+    for (const collection of open ? [row, library] : [row]) {
+      if (collection._sceneSignature !== signature) {
+        populateSceneCollection(collection, customs, available, signature, collection === library);
+        if (collection === row) updateSceneNavigation();
+      } else if (collection._selected !== state.activePreset) {
+        for (const id of [collection._selected, state.activePreset]) {
+          const button = collection._buttons.get(id);
+          if (!button) continue;
+          const active = id === state.activePreset;
+          button.setAttribute("aria-pressed", String(active));
+          button.closest(".scene-tile").classList.toggle("playing", active);
+        }
+        collection._selected = state.activePreset;
+      }
     }
-    if (state.sceneApplying) reflectScenePending();
-    updateSceneNavigation();
-    sceneLibrary?.refresh({ activeId: state.activePreset, palettes: state.data?.scene_palettes || [] });
-    // Restore after captions and category visibility have restored the list height.
-    if (rebuildLibrary) library.scrollTop = libraryScrollTop;
+    if (!open) return;
+    renderUndo();
+    const devices = state.data?.controllers || [];
+    sceneLibrary?.refresh({ preset: presetById(state.activePreset || state.adjustedPreset),
+      adjusted: !!state.adjustedPreset, strip: targetStrip(devices), fallback: effectLabel(devices),
+      gradient: staticGradient(devices), rebuild });
+    if (rebuild) library.scrollTop = scrollTop;
   }
 
   /* ================= master brightness & rows ================= */
@@ -1162,29 +1323,35 @@
       : !info.supported.length ? "当前灯效不可调"
       : info.partial ? `${info.supported.length}/${info.targets.length} 可调`
       : info.mixed ? "拖动以统一" : info.minimum > 1 ? `最低 ${info.minimum}%` : "";
+    const { primary, isGlobal } = getActiveTargets();
+    const { rams } = getDevicesByRole();
+    const label = !primary || isGlobal ? "亮度" : primary.role === "motherboard" ? "主板与风扇亮度"
+      : state.data.prefs.ram_sync === false && rams.length > 1 ? `内存 ${rams.indexOf(primary) + 1} 亮度` : "内存亮度";
+    $("masterLabel").textContent = label;
+    $("masterSlider").setAttribute("aria-label", label);
     renderAdjustableRange($("masterSlider"), $("statusBri"), info, "亮度");
   }
 
   function renderRows() {
-    const { primary, ids, isGlobal } = getActiveTargets();
+    const { primary, ids } = getActiveTargets();
     const m = activeModeOf(primary);
     const targets = ((state.data && state.data.controllers) || []).filter((c) => ids.includes(c.id));
-    const modeLabels = targets.map((c) => c.is_off ? "已关闭" : (activeModeOf(c)?.label_zh || "—"));
-    $("rowModeName").textContent = modeLabels.length > 1 && new Set(modeLabels).size > 1
-      ? "多种灯效"
-      : (primary ? (primary.is_off ? "已关闭" : (m ? m.label_zh : "—")) : "—");
-    if (targets.length && targets.every(c => !c.is_off && activeModeOf(c)?.name === "Static")
-      && targets.some(c => new Set(c.preview_colors || []).size > 1)) $("rowModeName").textContent = "多色常亮";
+    $("rowModeName").textContent = primary ? effectLabel(targets) : "—";
     const zone = state.zoneIdx !== null && primary && primary.role === "motherboard"
       ? primary.zones.find((z) => z.index === state.zoneIdx)
       : null;
     const hex = zone ? zone.color_hex : (m ? m.color_hex : "#5EC8FF");
     const showHex = m && (m.color_mode === 1 || m.color_mode === 2);
-    const colors = targets.map((c) => {
-      const mode = activeModeOf(c);
-      return mode && (mode.color_mode === 1 || mode.color_mode === 2) ? mode.color_hex : "自动配色";
+    const visible = zone ? [zone.color_hex] : targets.flatMap(c => {
+      const colors = targetColors(c);
+      return colors.length ? colors : [c.is_off ? "off" : "auto"];
     });
-    $("rowColorText").textContent = colors.length > 1 && new Set(colors).size > 1 ? "多种配色" : (showHex ? hex : (m ? "自动配色" : "—"));
+    const multi = new Set(visible).size > 1;
+    const row = $("rowColorText");
+    row.textContent = multi ? (targets.every(hasRamGradient) ? "内存渐变" : "多种配色")
+      : primary?.is_off ? "已关闭" : (showHex ? visible[0] || hex : (m ? "自动配色" : "—"));
+    row.classList.toggle("has-strip", !zone && targets.some(hasRamGradient));
+    if (row.classList.contains("has-strip")) row.style.setProperty("--target-strip", targetStrip(targets));
   }
 
   /* ================= modes screen ================= */
@@ -1214,9 +1381,7 @@
     controllers.filter((c) => !c.is_off).forEach((controller) => {
       const mode = activeModeOf(controller);
       if (mode?.color_mode === 0) { automatic = true; return; }
-      const zones = mode?.name.toLowerCase() === "direct"
-        ? (controller.zones || []).filter((z) => !z.hidden).map((z) => z.color_hex) : [];
-      colors.push(...(zones.length ? zones : [mode?.color_hex]).filter((hex) => /^#[0-9a-f]{6}$/i.test(hex)));
+      colors.push(...targetColors(controller));
     });
     const unique = [...new Set(colors)];
     const paint = automatic ? "conic-gradient(#85c9dd,#ab9ddb,#e8a1bb,#edb37a,#85c9dd)"
@@ -1263,7 +1428,8 @@
       : (primary.role === "ram" ? "内存" : "主板与风扇");
     const selectedControllers = ((state.data && state.data.controllers) || []).filter((controller) => ids.includes(controller.id));
     const currentLabels = selectedControllers.map((controller) => controller.is_off ? "已关闭" : (activeModeOf(controller)?.label_zh || "—"));
-    $("modesCurrent").textContent = new Set(currentLabels).size > 1 ? "多种灯效" : (currentLabels[0] || "暂无灯效");
+    const gradient = staticGradient(selectedControllers);
+    $("modesCurrent").textContent = gradient ? "多色常亮" : new Set(currentLabels).size > 1 ? "多种灯效" : (currentLabels[0] || "暂无灯效");
     $("manageZonesBtn").disabled = !mb;
     $("manageZonesBtn").title = mb ? "整理主板接口" : "未检测到主板";
     if (state.zoneMgrOpen && !mb) {
@@ -1351,7 +1517,7 @@
     showcase.style.setProperty("--orbit-b", inner.paint);
     showcase.querySelector(".light-orbit.inner").classList.toggle("hidden", !secondGroup.length);
     list.style.setProperty("--light-a", outer.color);
-    $("modeShowcaseTitle").textContent = allOff ? "灯光已关闭" : mixedModes ? "多种灯效" : (currentM?.label_zh || "设备灯效");
+    $("modeShowcaseTitle").textContent = allOff ? "灯光已关闭" : mixedModes ? "多种灯效" : gradient ? "多色常亮" : (currentM?.label_zh || "设备灯效");
     const previews = [{ name: boards.length ? "主板与风扇" : memories.length ? "内存" : "设备", ...outer },
       ...(secondGroup.length ? [{ name: "内存", ...inner }] : [])];
     showcase.setAttribute("aria-label", `${$("modeShowcaseTitle").textContent}；${previews.map((p) => `${p.name}：${p.automatic ? "设备自动配色" : p.colors.join("、") || "已关闭"}`).join("；")}`);
@@ -1382,7 +1548,7 @@
         name: controller.role === "motherboard" ? "主板与风扇"
           : controller.role === "ram" ? (rams.length > 1 ? `内存 ${rams.findIndex((ram) => ram.id === controller.id) + 1}` : "内存")
           : (controller.friendly_name || controller.name),
-        mode: controller.is_off ? "已关闭" : (activeModeOf(controller)?.label_zh || "—"),
+        mode: controller.is_off ? "已关闭" : staticGradient([controller]) ? "多色常亮" : (activeModeOf(controller)?.label_zh || "—"),
       }));
       const contextList = $("modeContextList");
       const contextSignature = JSON.stringify(details);
@@ -1408,7 +1574,7 @@
     ];
 
     const contextKey = JSON.stringify([isGlobal, ids]);
-    const signature = JSON.stringify([contextKey, selectedModes, currentM?.index,
+    const signature = JSON.stringify([contextKey, selectedModes, currentM?.index, gradient,
       candidates.map((mode) => [mode.index, mode.name, mode.label_zh, mode.color_mode])]);
     if (list._modeSignature !== signature) {
       const focusedName = document.activeElement?.closest?.(".mode-row")?.dataset.modeName;
@@ -1431,8 +1597,8 @@
           rowBtn.setAttribute("role", "option");
           rowBtn.setAttribute("aria-selected", String(isCurrent));
           rowBtn.innerHTML = `<span class="m-icon">${modeIconSvg(mm)}</span><span class="m-label"></span>${isCurrent ? '<span class="m-tag" aria-hidden="true">✓</span>' : ""}`;
-          rowBtn.title = mm.label_zh;
-          rowBtn.querySelector(".m-label").textContent = mm.label_zh;
+          rowBtn.title = isCurrent && gradient ? "多色常亮" : mm.label_zh;
+          rowBtn.querySelector(".m-label").textContent = rowBtn.title;
           rowBtn.addEventListener("click", async () => {
             if (state.modeApplying || state.sceneApplying) return;
             const returnFocus = document.activeElement === rowBtn;
@@ -1801,13 +1967,15 @@
         ? `调色 · ${ids.length > 1 ? "全部内存" : rams.length > 1 ? `内存 ${rams.findIndex((c) => c.id === primary.id) + 1}` : "内存"}`
         : "调色 · 主板与风扇";
     $("screenTitle").title = $("screenTitle").textContent;
-    const colors = zone ? [zone.color_hex] : ((state.data && state.data.controllers) || []).filter((c) => ids.includes(c.id)).flatMap((c) => {
-      const mode = activeModeOf(c);
-      return mode?.name.toLowerCase() === "direct" && c.zones?.length
-        ? c.zones.filter((z) => !z.hidden).map((z) => z.color_hex)
-        : [c.is_off ? "off" : mode?.color_mode === 0 ? "auto" : mode?.color_hex];
-    });
-    $("colorMixedNote").classList.toggle("hidden", !acceptsColor || new Set(colors.filter(Boolean)).size < 2);
+    const targets = (state.data?.controllers || []).filter(c => ids.includes(c.id));
+    const colors = zone ? [zone.color_hex] : targets.flatMap(c => c.is_off ? ["off"]
+      : activeModeOf(c)?.color_mode === 0 ? ["auto"] : targetColors(c));
+    const gradient = !zone && targets.some(hasRamGradient);
+    const note = $("colorMixedNote");
+    note.textContent = gradient ? "当前为内存渐变，选色将改为单色" : "当前为多种配色，调整后统一";
+    note.classList.toggle("has-strip", gradient);
+    if (gradient) note.style.setProperty("--target-strip", targetStrip(targets));
+    note.classList.toggle("hidden", !acceptsColor || new Set(colors).size < 2);
 
     $("colorBlock").classList.toggle("hidden", !acceptsColor);
     $("autoColorNote").classList.toggle("hidden", acceptsColor);
@@ -1837,9 +2005,10 @@
   function renderDock() {
     if (!state.data) return;
     const { sync, connected, error, controllers, prefs_error: prefsError } = state.data;
-    const saveError = sync.memory_error || sync.startup_error;
+    const saveError = sync.memory_error;
     if (saveError && saveError !== state.memoryErrorShown) showToast(saveError);
     state.memoryErrorShown = saveError || null;
+    renderStartupRecovery(sync);
     document.body.classList.toggle("is-display-off", sync.display_state === 0);
     $("retryConnectionBtn").classList.toggle("hidden", connected);
     const available = connected && controllers.length > 0;
@@ -2117,7 +2286,9 @@
     });
     const sceneLibraryModal = $("sceneLibraryModal");
     $("allScenesBtn").addEventListener("click", () => {
+      $("toast").classList.add("hidden");
       sceneLibraryModal.classList.remove("hidden");
+      sceneMessage("");
       renderScenes();
       requestAnimationFrame(() => $("closeSceneLibraryBtn").focus());
     });
@@ -2204,8 +2375,12 @@
       left,
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
     });
-    $("scenePrevBtn").addEventListener("click", () => scrollScenes(-232));
-    $("sceneNextBtn").addEventListener("click", () => scrollScenes(232));
+    const pageWidth = () => {
+      const grid = $("presetGrid");
+      return grid.children.length > 3 ? grid.children[3].offsetLeft - grid.firstElementChild.offsetLeft : grid.clientWidth;
+    };
+    $("scenePrevBtn").addEventListener("click", () => scrollScenes(-pageWidth()));
+    $("sceneNextBtn").addEventListener("click", () => scrollScenes(pageWidth()));
     window.addEventListener("resize", updateSceneNavigation, { passive: true });
     window.addEventListener("resize", updateModeOverflow, { passive: true });
     window.addEventListener("resize", () => {
@@ -2268,7 +2443,10 @@
           return;
         }
         const first = gesture === null;
-        if (first) { gesture = ++state.gestureSerial; clearPreset(); }
+        if (first) {
+          gesture = ++state.gestureSerial;
+          if (field !== "brightness_pct") clearPreset();
+        }
         const value = Number(input.value);
         input.classList.remove("is-mixed");
         paintRangeProgress(input, value);
@@ -2349,6 +2527,22 @@
     $("autoSyncSwitch").addEventListener("click", toggleScreenSync);
     $("autoSyncSettingsSwitch").addEventListener("click", toggleScreenSync);
 
+    $("retryStartupLightingBtn").addEventListener("click", async () => {
+      if (state.startupRecoveryBusy || state.sceneApplying || !state.data?.sync?.startup_can_retry) return;
+      state.startupRecoveryBusy = true;
+      renderStartupRecovery(state.data.sync);
+      try {
+        await waitForModeIdle();
+        state.data = await invoke("retry_startup_lighting");
+        if (!state.data.sync.startup_pending) showToast("已恢复启动灯光");
+      } catch (error) {
+        showToast(`恢复失败：${error}`);
+      } finally {
+        state.startupRecoveryBusy = false;
+        renderAll(true);
+      }
+    });
+
     $("quickOffBtn").addEventListener("click", async () => {
       try {
         await waitForModeIdle();
@@ -2363,17 +2557,8 @@
       }
     });
 
-    $("undoBtn").addEventListener("click", async () => {
-      try {
-        await waitForModeIdle();
-        state.data = await invoke("undo_last");
-        reportAction(state.data, "已发送撤销指令");
-        if (actionChangedAny(state.data)) clearPreset();
-        renderAll(true);
-      } catch (e) {
-        showToast(String(e));
-      }
-    });
+    $("undoBtn").addEventListener("click", undoLighting);
+    $("galleryUndoBtn").addEventListener("click", undoLighting);
 
     $("toStaticBtn").addEventListener("click", async () => {
       const { primary, ids, isGlobal } = getActiveTargets();
@@ -2477,8 +2662,8 @@
       try {
         await waitForModeIdle();
         state.data = await invoke("rename_custom_preset", { id: state.managePresetId, name });
-        renderScenes();
         renderHeroText();
+        renderScenes();
         setManageBusy(false);
         closeManagePreset();
         showToast("场景名称已保存");
@@ -2526,7 +2711,8 @@
       try {
         await waitForModeIdle();
         state.data = await invoke(action === "delete" ? "delete_custom_preset" : "update_custom_preset", { id });
-        if (action === "delete" && state.activePreset === id) clearPreset();
+        if (state.previousScene?.id === id) state.previousScene = null;
+        if (action === "delete" && (state.activePreset || state.adjustedPreset) === id) clearPreset();
         // Capturing a scene and reading the devices are separate SDK operations;
         // don't claim a match if an external app changed the lights between them.
         if (action === "replace") clearPreset();
@@ -2576,7 +2762,7 @@
   }
 
   async function init() {
-    sceneLibrary = window.LunivraSceneLibrary.create({ notify: showToast });
+    sceneLibrary = window.LunivraSceneLibrary.create({ notify: sceneMessage });
     renderAppearance();
     // Bind once. A hidden screen cancels its animation, so per-navigation
     // once-listeners would remain attached when switching quickly or reducing motion.
@@ -2611,9 +2797,9 @@
       state.data = await invoke("get_studio_state");
       reconcileRememberedScene();
       renderAll(true);
-      if (state.activePreset) {
+      if (state.activePreset || state.adjustedPreset) {
         const row = $("presetGrid");
-        const selected = [...row.querySelectorAll(".scene-tile-main")].find((button) => button.dataset.sceneId === state.activePreset);
+        const selected = row._buttons.get(state.activePreset || state.adjustedPreset);
         if (selected) {
           const card = selected.getBoundingClientRect();
           const viewport = row.getBoundingClientRect();

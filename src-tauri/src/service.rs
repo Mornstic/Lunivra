@@ -35,6 +35,29 @@ static CLIENTS: OnceLock<Mutex<Vec<TcpStream>>> = OnceLock::new();
 static IN_FLIGHT: AtomicUsize = AtomicUsize::new(0);
 static MANAGEMENT: Mutex<()> = Mutex::new(());
 static SUBSCRIBED: AtomicBool = AtomicBool::new(false);
+static BOOT_RECOVERY_RUNNING: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn boot_recovery_running() -> bool {
+    BOOT_RECOVERY_RUNNING.load(Ordering::SeqCst)
+}
+
+// Allow up to 72 seconds of waiting between boot attempts, plus SDK I/O time.
+const BOOT_RETRY_DELAY: Duration = Duration::from_secs(3);
+const BOOT_ATTEMPTS: usize = 25;
+
+fn run_boot_recovery(
+    mut attempt: impl FnMut() -> Result<bool, String>,
+    mut wait_for_next: impl FnMut() -> bool,
+) -> Result<bool, String> {
+    let mut result = attempt();
+    for _ in 1..BOOT_ATTEMPTS {
+        if result.as_ref().is_ok_and(|restored| *restored) || !wait_for_next() {
+            break;
+        }
+        result = attempt();
+    }
+    result
+}
 
 #[derive(Clone, Serialize, Deserialize)]
 struct Config {
@@ -310,6 +333,7 @@ fn dispatch(command: &str, args: &Value) -> Result<Value, String> {
         }
         "turn_off_now" => encoded(commands::turn_off_now()?),
         "restore_now" => encoded(commands::restore_now()?),
+        "retry_startup_lighting" => encoded(commands::retry_startup_lighting()?),
         "undo_last" => encoded(commands::undo_last()?),
         _ => Err("后台服务不支持该操作".into()),
     }
@@ -452,6 +476,7 @@ fn run_service(handle: SERVICE_STATUS_HANDLE) -> Result<(), String> {
     lighting::on_save_error(|_| notify());
     power::start_service_watcher(handle, notify)?;
     crate::color::seed_recent_snapshot();
+    BOOT_RECOVERY_RUNNING.store(true, Ordering::SeqCst);
     sync::mark_startup_restore();
     report(SERVICE_RUNNING, 0);
     let server = std::thread::spawn(move || {
@@ -474,32 +499,19 @@ fn run_service(handle: SERVICE_STATUS_HANDLE) -> Result<(), String> {
         }
     });
     let recovery = std::thread::spawn(|| {
-        let mut result = sync::restore_on_startup();
-        // Only boot recovery retries, with a bounded window for OpenRGB detection.
-        for _ in 0..4 {
-            if result.as_ref().is_ok_and(|v| *v)
-                || !sync::startup_restore_pending()
-                || sync::LAST_DISPLAY_STATE.load(Ordering::SeqCst) == 0
-            {
-                break;
-            }
+        sync::prepare_startup_restore();
+        // A live SDK socket does not guarantee device enumeration has finished.
+        let result = run_boot_recovery(sync::restore_pending_startup, || {
+            if !sync::startup_restore_pending() { return false; }
             let stop = STOP.0.lock().unwrap_or_else(|e| e.into_inner());
             let (stop, _) = STOP
                 .1
-                .wait_timeout(stop, Duration::from_secs(3))
+                .wait_timeout_while(stop, BOOT_RETRY_DELAY, |stop| !*stop)
                 .unwrap_or_else(|e| e.into_inner());
-            if *stop {
-                return;
-            }
-            drop(stop);
-            result = sync::restore_pending_startup();
-        }
-        if sync::startup_restore_pending() && sync::LAST_DISPLAY_STATE.load(Ordering::SeqCst) != 0 {
-            let detail = result
-                .err()
-                .unwrap_or_else(|| "部分设备未就绪，可选择场景或点击开灯重试".into());
-            sync::set_startup_error(Some(format!("开机灯光未恢复：{detail}")));
-        }
+            !*stop && sync::startup_restore_pending()
+        });
+        BOOT_RECOVERY_RUNNING.store(false, Ordering::SeqCst);
+        sync::publish_startup_failure(&result);
         notify();
     });
     let mut stop = STOP.0.lock().map_err(|_| "服务退出状态不可用")?;
@@ -1042,6 +1054,31 @@ pub fn set_service_enabled(app: tauri::AppHandle, enabled: bool) -> Result<Servi
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn boot_recovery_waits_for_board_past_old_cutoff_and_stops_on_completion() {
+        let elapsed = std::cell::Cell::new(Duration::ZERO);
+        let detected_after = Duration::from_millis(15_525);
+        let result = run_boot_recovery(
+            || {
+                if elapsed.get() >= detected_after { Ok(true) }
+                else { Err("board not enumerated yet".into()) }
+            },
+            || { elapsed.set(elapsed.get() + BOOT_RETRY_DELAY); true },
+        );
+        assert_eq!(result, Ok(true));
+        assert_eq!(elapsed.get(), Duration::from_secs(18));
+    }
+
+    #[test]
+    fn boot_recovery_has_a_limit_and_respects_cancellation() {
+        let mut attempts = 0;
+        assert!(run_boot_recovery(|| { attempts += 1; Err("offline".into()) }, || true).is_err());
+        assert_eq!(attempts, BOOT_ATTEMPTS);
+        let mut attempts = 0;
+        assert!(run_boot_recovery(|| { attempts += 1; Err("offline".into()) }, || false).is_err());
+        assert_eq!(attempts, 1);
+    }
     #[test]
     fn ipc_rejects_missing_credentials_and_unknown_commands() {
         let cfg = Config {

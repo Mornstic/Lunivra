@@ -57,7 +57,7 @@
     const modal = document.getElementById('sceneLibraryModal');
     const filters = [...modal.querySelectorAll('.gallery-filters button')];
     const empty = modal.querySelector('.gallery-empty');
-    let category = 'all', storage, previousRender = null;
+    let category = 'all', storage;
     try { storage = window.localStorage; } catch { /* Storage may be disabled by the host. */ }
     const favorites = createFavoriteStore(storage);
 
@@ -81,49 +81,52 @@
       grid.classList.toggle('hidden', count === 0);
     }
 
-    function refresh({ activeId, palettes }) {
-      const home = document.getElementById('presetGrid');
-      const title = document.getElementById('heroTitle').textContent;
-      const palette = palettes.find(item => item.id === activeId);
-      const nextRender = [home.firstElementChild, grid.firstElementChild, activeId, title, palette?.board_color, palette?.ram_color, JSON.stringify(palette?.ram_gradient)];
-      // Brightness drags update readouts frequently; unchanged scene choices need no DOM work.
-      if (previousRender && nextRender.every((value, index) => value === previousRender[index])) return;
-      previousRender = nextRender;
-      for (const tile of document.querySelectorAll('.scene-tile')) {
+    function decorateCards() {
+      for (const tile of grid.querySelectorAll('.scene-tile')) {
         const main = tile.querySelector('.scene-tile-main');
         if (!main) continue;
-        const id = main.dataset.sceneId, meta = INFO[id] || ['mine', '自己的灯光'];
+        const id = main.dataset.sceneId, meta = INFO[id] || ['mine', '已存设备'];
         tile.dataset.category = meta[0];
         if (!main.querySelector('.tile-detail')) {
           const caption = document.createElement('span');
           caption.className = 'tile-detail'; caption.textContent = meta[1]; main.append(caption);
         }
-        if (tile.parentElement === grid && !tile.querySelector('.scene-favorite') && Object.hasOwn(INFO, id)) {
+        if (Object.hasOwn(INFO, id)) {
           const heart = document.createElement('button');
           heart.type = 'button'; heart.className = 'scene-favorite';
           heart.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17s-7-4.4-7-9.2a4 4 0 0 1 7-2.6A4 4 0 0 1 17 7.8C17 12.6 10 17 10 17Z"/></svg>';
           heart.addEventListener('click', () => {
-            try { favorites.toggle(id); filter(); }
+            try {
+              const focused = document.activeElement === heart;
+              favorites.toggle(id);
+              filter();
+              if (focused && tile.hidden) {
+                const next = grid.querySelector('.scene-tile:not([hidden]) .scene-favorite');
+                (next || filters.find(b => b.dataset.filter === category)).focus();
+              }
+            }
             catch { notify('收藏未能保存，请重试'); }
           });
           tile.append(heart);
         }
       }
-      const activeTile = [...document.querySelectorAll('.scene-tile-main')].find(button => button.dataset.sceneId === activeId);
-      document.getElementById('galleryCurrentName').textContent = activeTile?.querySelector('.tile-name')?.textContent
-        || title;
-      const spectrum = activeId === 'wave_rainbow' || activeId === 'prism_wave';
-      document.documentElement.style.setProperty('--gallery-a', palette?.board_color || (spectrum ? '#75BBD8' : '#8e98a5'));
-      document.documentElement.style.setProperty('--gallery-b', palette?.ram_color || (spectrum ? '#D59BDC' : '#a8b0bb'));
-      const stops = [palette?.board_color, ...(palette?.ram_gradient?.length ? palette.ram_gradient : [palette?.ram_color])].filter(Boolean);
-      document.documentElement.style.setProperty('--gallery-palette', stops.length > 1 ? `linear-gradient(135deg, ${stops.join(', ')})` : `linear-gradient(135deg, var(--gallery-a), var(--gallery-b))`);
       filter();
+    }
+
+    function refresh({ preset, adjusted, strip, fallback, gradient, rebuild }) {
+      if (rebuild) decorateCards();
+      const title = preset?.name || fallback;
+      const label = adjusted ? '已调亮度' : gradient ? '正在使用 · 内存渐变' : preset ? '正在使用' : '当前灯光';
+      document.getElementById('galleryCurrentLabel').textContent = label;
+      const name = document.getElementById('galleryCurrentName');
+      name.textContent = name.title = title;
+      modal.style.setProperty('--gallery-palette', preset?.mode === 'wave'
+        ? 'linear-gradient(135deg, #75BBD8, #D59BDC)' : strip);
     }
 
     filters.forEach(button => button.addEventListener('click', () => {
       category = button.dataset.filter; filter(); grid.scrollTop = 0;
     }));
-    document.getElementById('galleryBackBtn').addEventListener('click', () => document.getElementById('closeSceneLibraryBtn').click());
     return { refresh };
   }
 

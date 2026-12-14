@@ -89,15 +89,26 @@ pub struct SyncStatusSummary {
     pub last_saved_time: Option<String>,
     pub default_saved_time: Option<String>,
     pub has_undo: bool,
+    #[serde(default)]
+    pub undo_signature: Option<String>,
     pub memory_error: Option<String>,
     pub startup_pending: bool,
     pub startup_error: Option<String>,
+    #[serde(default)]
+    pub startup_can_retry: bool,
 }
 
 static GATE: OnceLock<Mutex<()>> = OnceLock::new();
 static LOG_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
 static PREFS_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-static UNDO_SNAPSHOT: OnceLock<Mutex<Option<Vec<SavedControllerState>>>> = OnceLock::new();
+// Keep the label's identity and the device snapshot in the same in-memory slot.
+#[derive(Clone)]
+struct UndoSnapshot {
+    controllers: Vec<SavedControllerState>,
+    signature: Option<String>,
+}
+
+static UNDO_SNAPSHOT: OnceLock<Mutex<Option<UndoSnapshot>>> = OnceLock::new();
 static SAVE_GEN: AtomicU64 = AtomicU64::new(0);
 static WRITE_GEN: AtomicU64 = AtomicU64::new(0);
 static SAVE_WORKER_RUNNING: AtomicBool = AtomicBool::new(false);
@@ -119,7 +130,9 @@ pub fn cancel_startup_restore() {
 }
 
 pub fn set_startup_error(error: Option<String>) {
-    if let Ok(mut slot) = STARTUP_ERROR.get_or_init(|| Mutex::new(None)).lock() { *slot = error; }
+    if let Ok(mut slot) = STARTUP_ERROR.get_or_init(|| Mutex::new(None)).lock() {
+        *slot = error.filter(|_| startup_restore_pending());
+    }
 }
 
 pub fn startup_restore_pending() -> bool {
@@ -139,7 +152,7 @@ pub fn flush_when_idle() -> Result<(), String> {
     crate::lighting::flush()
 }
 
-fn undo_slot() -> &'static Mutex<Option<Vec<SavedControllerState>>> {
+fn undo_slot() -> &'static Mutex<Option<UndoSnapshot>> {
     UNDO_SNAPSHOT.get_or_init(|| Mutex::new(None))
 }
 
@@ -401,7 +414,9 @@ pub fn read_display_idle_minutes() -> Option<u32> {
 }
 
 pub fn get_sync_summary() -> SyncStatusSummary {
-    let has_undo = undo_slot().lock().map(|g| g.is_some()).unwrap_or(false);
+    let (has_undo, undo_signature) = undo_slot().lock().map(|slot| {
+        (slot.is_some(), slot.as_ref().and_then(|snapshot| snapshot.signature.clone()))
+    }).unwrap_or_default();
     SyncStatusSummary {
         paused: PAUSED.load(Ordering::Relaxed),
         turned_off_by_sync: read_turned_off_state(),
@@ -410,9 +425,11 @@ pub fn get_sync_summary() -> SyncStatusSummary {
         last_saved_time: snapshot_mtime_string(),
         default_saved_time: snapshot_mtime_at(&default_snapshot_path()),
         has_undo,
+        undo_signature,
         memory_error: crate::lighting::save_error(),
         startup_pending: startup_restore_pending(),
         startup_error: STARTUP_ERROR.get_or_init(|| Mutex::new(None)).lock().ok().and_then(|v| v.clone()),
+        startup_can_retry: startup_restore_pending() && startup_restore_ready(),
     }
 }
 
@@ -580,15 +597,65 @@ pub fn apply_saved_scene(
     controllers: &[ControllerInfo],
     saved: &[SavedControllerState],
 ) -> Vec<SceneRestoreOutcome> {
+    apply_scene(client, controllers, saved, false, || true)
+}
+
+fn already_restored(live: &ControllerInfo, saved: &SavedControllerState) -> bool {
+    if saved.was_off || live.is_off() {
+        return saved.was_off && live.is_off();
+    }
+    let Some(mode) = live.modes.iter().find(|mode| mode.index == live.active_mode) else { return false; };
+    mode.name.eq_ignore_ascii_case(&saved.mode_name)
+        && mode.color_mode == saved.color_mode
+        && (mode.flags & MODE_FLAG_HAS_BRIGHTNESS == 0
+            || mode.brightness == clamp_range(saved.brightness, mode.brightness_min, mode.brightness_max))
+        && (mode.flags & MODE_FLAG_HAS_SPEED == 0
+            || mode.speed == clamp_range(saved.speed, mode.speed_min, mode.speed_max))
+        && (mode.flags & MODE_FLAG_HAS_DIRECTION_LR == 0 || mode.direction == saved.direction)
+        && match mode.color_mode {
+            COLOR_MODE_MODE_SPECIFIC => mode.colors == saved.mode_colors,
+            COLOR_MODE_PER_LED => live.colors == saved.led_colors,
+            _ => true,
+        }
+}
+
+pub(crate) fn apply_startup_scene(
+    client: &mut OpenRgbClient,
+    controllers: &[ControllerInfo],
+    saved: &[SavedControllerState],
+    still_pending: impl Fn() -> bool,
+) -> Vec<SceneRestoreOutcome> {
+    apply_scene(client, controllers, saved, true, still_pending)
+}
+
+fn apply_scene(
+    client: &mut OpenRgbClient,
+    controllers: &[ControllerInfo],
+    saved: &[SavedControllerState],
+    startup: bool,
+    still_pending: impl Fn() -> bool,
+) -> Vec<SceneRestoreOutcome> {
     let pairs = match_controllers(controllers, saved);
     let mut matched_live = HashSet::new();
     let mut matched_saved = HashSet::new();
     let mut outcomes = Vec::new();
     let mut dim_updates = Vec::new();
     for (live, snapshot) in pairs {
+        if !still_pending() { return outcomes; }
         matched_live.insert(live.id);
         matched_saved.insert(snapshot as *const SavedControllerState as usize);
-        let applied = restore_controller_from_saved(client, live, snapshot);
+        let applied = if startup && already_restored(live, snapshot) {
+            if !snapshot.was_off {
+                if let Some(mode) = live.modes.iter().find(|mode| mode.index == live.active_mode) {
+                    let raw = if mode.color_mode == COLOR_MODE_PER_LED { &live.colors } else { &mode.colors };
+                    let intent = snapshot.color_intent.clone().filter(|value| value.valid(mode, raw));
+                    crate::color::install(live, mode, intent);
+                }
+            }
+            true
+        } else {
+            restore_controller_from_saved(client, live, snapshot)
+        };
         if applied && snapshot.color_mode == COLOR_MODE_PER_LED {
             if let Some(dim) = snapshot.ram_dim_pct {
                 dim_updates.push((live.id, dim.clamp(5, 100)));
@@ -612,7 +679,7 @@ pub fn apply_saved_scene(
             });
         }
     }
-    for live in controllers {
+    for live in controllers.iter().filter(|_| !startup) {
         if !matched_live.contains(&live.id) {
             outcomes.push(SceneRestoreOutcome {
                 device_id: Some(live.id),
@@ -674,23 +741,53 @@ pub fn schedule_debounced_save() {
     });
 }
 
-pub fn push_undo_snapshot(controllers: &[ControllerInfo]) {
+pub fn push_undo_snapshot(controllers: &[ControllerInfo], signature: Option<String>) {
     if let Ok(mut slot) = undo_slot().lock() {
-        *slot = Some(controllers.iter().map(capture_state).collect());
+        *slot = Some(UndoSnapshot {
+            controllers: controllers.iter().map(capture_state).collect(),
+            signature,
+        });
     }
 }
 
-pub fn restore_on_startup() -> Result<bool, String> {
+pub fn prepare_startup_restore() {
     thread::sleep(Duration::from_millis(1500));
     STARTUP_RESTORE_READY.store(true, Ordering::SeqCst);
+}
+
+pub fn restore_on_startup() -> Result<bool, String> {
+    prepare_startup_restore();
     let result = restore_pending_startup();
-    if let Err(error) = &result { set_startup_error(Some(format!("启动灯光未恢复：{error}"))); }
+    publish_startup_failure(&result);
     result
 }
 
-fn startup_display_ready() -> bool {
+pub(crate) fn startup_display_ready() -> bool {
     let display=LAST_DISPLAY_STATE.load(Ordering::SeqCst);
-    matches!(display,1|2) || (display == -1 && crate::service::is_process())
+    !crate::power::is_suspended() && (matches!(display,1|2) || (display == -1 && crate::service::is_process()))
+}
+
+pub(crate) fn publish_startup_failure(result: &Result<bool, String>) {
+    if startup_display_ready() {
+        if let Err(detail) = result {
+            set_startup_error(Some(detail.clone()));
+        }
+    }
+}
+
+fn startup_failure(results: &[SceneRestoreOutcome], controllers: &[ControllerInfo]) -> String {
+    let mut names = Vec::new();
+    for result in results.iter().filter(|result| !result.applied) {
+        let name = match controllers.iter().find(|c| Some(c.id) == result.device_id && c.name == result.device_name) {
+            Some(c) if c.device_type == 0 => "主板与风扇",
+            Some(c) if c.device_type == 1 => "内存",
+            _ if result.device_name.contains("DRAM") => "内存",
+            _ => result.device_name.as_str(),
+        };
+        if !names.contains(&name) { names.push(name); }
+    }
+    if names.is_empty() { "上次的灯光未能恢复".into() }
+    else { format!("{}灯光未恢复", names.join("、")) }
 }
 
 pub fn restore_pending_startup() -> Result<bool, String> {
@@ -712,14 +809,20 @@ pub fn restore_pending_startup() -> Result<bool, String> {
         cancel_startup_restore();
         return Ok(false);
     }
-    let mut client = OpenRgbClient::connect_with_retry(20, 500)?;
+    // The startup worker schedules retries. Keep the SDK gate free between attempts.
+    let mut client = OpenRgbClient::connect_with_retry(1, 0)
+        .map_err(|error| {
+            log_info(&format!("Startup SDK connection: {error}"));
+            "灯控服务暂未就绪".to_string()
+        })?;
     if !startup_restore_pending() || !startup_display_ready() {
         return Ok(false);
     }
-    let controllers = client.get_controllers()?;
-    if controllers.is_empty() {
-        return Ok(false);
-    }
+    let controllers = client.get_controllers().map_err(|error| {
+        log_info(&format!("Startup enumeration: {error}"));
+        "暂时无法读取灯光设备".to_string()
+    })?;
+    log_info(&format!("Startup detected: {}", controllers.iter().map(|c| c.name.as_str()).collect::<Vec<_>>().join(", ")));
     let saved = match plan {
         crate::lighting::StartupPlan::Off(mut expected) => {
             // Retain missing remembered devices so partial enumeration cannot
@@ -732,7 +835,9 @@ pub fn restore_pending_startup() -> Result<bool, String> {
         crate::lighting::StartupPlan::Scene(saved) => saved,
         crate::lighting::StartupPlan::Keep => unreachable!(),
     };
-    let results = apply_saved_scene(&mut client, &controllers, &saved);
+    let still_pending = || startup_restore_pending() && startup_display_ready();
+    let results = apply_startup_scene(&mut client, &controllers, &saved, still_pending);
+    if !still_pending() { return Ok(false); }
     let all_ok = outcomes_succeeded(&results);
     if all_ok {
         write_turned_off_state(false)?;
@@ -741,6 +846,11 @@ pub fn restore_pending_startup() -> Result<bool, String> {
             crate::lighting::flush()?;
         }
         cancel_startup_restore();
+    } else {
+        for result in results.iter().filter(|result| !result.applied) {
+            log_info(&format!("Startup pending: {} ({})", result.device_name, result.detail));
+        }
+        return Err(startup_failure(&results, &controllers));
     }
     Ok(all_ok)
 }
@@ -849,7 +959,7 @@ pub fn undo_last_change_detailed() -> Result<Vec<SceneRestoreOutcome>, String> {
         .ok_or_else(|| "没有可撤销的操作".to_string())?;
     let mut client = OpenRgbClient::connect_with_retry(3, 300)?;
     let controllers = client.get_controllers()?;
-    let results = apply_saved_scene(&mut client, &controllers, &saved);
+    let results = apply_saved_scene(&mut client, &controllers, &saved.controllers);
     if outcomes_succeeded(&results) {
         *undo_slot().lock().map_err(|e| e.to_string())? = None;
         let after = client.get_controllers()?;
@@ -1054,6 +1164,21 @@ mod tests {
             description: String::new(), version: String::new(), serial: String::new(),
             location: String::new(), active_mode: 0, modes: vec![], zones: vec![], colors: vec![],
         }
+    }
+
+    #[test]
+    fn undo_identity_follows_the_snapshot_and_is_optional_for_older_services() {
+        let live = [controller(1, "board")];
+        push_undo_snapshot(&live, Some("first".into()));
+        assert_eq!(get_sync_summary().undo_signature.as_deref(), Some("first"));
+        push_undo_snapshot(&live, None);
+        let summary = get_sync_summary();
+        assert!(summary.has_undo && summary.undo_signature.is_none());
+        *undo_slot().lock().unwrap() = None;
+        let mut legacy = serde_json::to_value(summary).unwrap();
+        legacy.as_object_mut().unwrap().remove("undo_signature");
+        let decoded: SyncStatusSummary = serde_json::from_value(legacy).unwrap();
+        assert!(decoded.has_undo && decoded.undo_signature.is_none());
     }
 
     #[test]

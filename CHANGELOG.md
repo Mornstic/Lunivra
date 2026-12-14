@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-beta.11
+
+- Keep the scene list in place when trying another look. Reuse cards and favorites, show failures in context and name the previous scene when its undo snapshot can be verified.
+- Separate the memory selector from the device tabs. Label the brightness target, preview gradient stops and distinguish an exact match from a brightness adjustment.
+- Pause the case preview behind dialogs and avoid rebuilding the gallery on ordinary selection changes.
+- Retry late motherboard and fan detection during startup for a bounded period. Manual changes take precedence. Offer a recovery action when a device is still missing.
+- Preserve the 34 existing scenes, calibration and boot preferences.
+
 ## 1.0.0-beta.10
 
 - Add twelve scenes: eight static per-LED RAM gradients and four restrained native breathing palettes, expanding the collection to 34 while retaining all existing identifiers.

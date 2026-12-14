@@ -28,7 +28,7 @@
       <button type="button" class="settings-btn" id="settingsBtn" aria-label="设置" title="设置" aria-haspopup="dialog">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 17h14"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>
       </button>
-      <button type="button" class="close-btn" id="closeBtn" aria-label="关闭窗口，保留托盘运行" title="关闭窗口，继续在托盘运行">
+      <button type="button" class="close-btn" id="closeBtn" aria-label="关闭窗口" title="关闭窗口">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 7.5l9 9M16.5 7.5l-9 9"/></svg>
       </button>
     </header>
@@ -111,10 +111,14 @@
         </nav>
       </section>
 
+      <div class="startup-recovery hidden" id="startupRecovery">
+        <span id="startupRecoveryMessage" role="status"></span>
+        <button type="button" class="secondary-key" id="retryStartupLightingBtn" aria-describedby="startupRecoveryMessage">重试恢复</button>
+      </div>
+
       <section class="scene-section">
         <div class="section-line">
-          <span class="section-label">场景</span>
-          <span class="scene-scope">整机</span>
+          <span class="section-label">整机场景</span>
           <button type="button" class="scene-library-link" id="allScenesBtn" aria-haspopup="dialog">全部场景 <span aria-hidden="true">›</span></button>
           <button type="button" class="icon-key" id="addSceneBtn" aria-label="将当前灯光存为场景" title="将当前灯光存为场景">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
@@ -132,7 +136,7 @@
       <section class="master">
         <div class="master-head">
           <div class="master-labels">
-            <span class="section-label">亮度</span>
+            <span class="section-label" id="masterLabel">亮度</span>
             <span class="master-detail" id="masterDetail"></span>
           </div>
           <span class="master-num num" id="statusBri">100<span class="unit">%</span></span>
@@ -271,7 +275,7 @@
         </div>
       </div>
       <div class="dock-actions">
-        <button type="button" class="undo-btn hidden" id="undoBtn" title="撤销上一步">
+        <button type="button" class="undo-btn hidden" id="undoBtn" aria-label="撤销上一步" title="撤销上一步">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8v5h5"/><path d="M20 17a8 8 0 0 0-8-8 8 8 0 0 0-5.6 2.3L4 13"/></svg>
         </button>
         <button type="button" class="power-key" id="quickOffBtn">关灯</button>
@@ -340,15 +344,22 @@
   <div class="modal-backdrop hidden" id="sceneLibraryModal" role="dialog" aria-modal="true" aria-labelledby="sceneLibraryTitle">
     <div class="modal-box scene-library-box">
       <div class="appearance-header">
-        <h3 id="sceneLibraryTitle">场景</h3>
+        <h3 id="sceneLibraryTitle">整机场景</h3>
         <button type="button" class="appearance-close" id="sceneInfoBtn" aria-label="关于场景配色" title="关于场景配色" aria-expanded="false" aria-controls="sceneLibraryHint"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 11v6M12 7h.01"/></svg></button>
         <button type="button" class="appearance-close" id="closeSceneLibraryBtn" aria-label="关闭场景列表"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
       </div>
-      <p class="scene-library-hint hidden" id="sceneLibraryHint">图片表达氛围。色点从左到右显示主板与内存的目标配色；实物光色可能因设备而异。</p>
+      <p class="scene-library-hint hidden" id="sceneLibraryHint">内置场景应用到整机，自定义场景仅恢复保存过的设备。色点从左到右表示主板和内存的目标配色，实物光色因设备而异。</p>
       <div class="gallery-current" aria-live="polite">
         <span class="gallery-current-orb" aria-hidden="true"></span>
-        <span><small>正在使用</small><strong id="galleryCurrentName">正在读取</strong></span>
-        <button type="button" id="galleryBackBtn">查看灯光 <span aria-hidden="true">›</span></button>
+        <span class="gallery-summary">
+          <small id="galleryCurrentLabel">正在使用</small>
+          <small id="galleryStatus" class="hidden" role="alert"></small>
+          <strong id="galleryCurrentName">正在读取</strong>
+        </span>
+        <button type="button" class="hidden" id="galleryUndoBtn">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h8a5 5 0 0 1 0 10H9" /></svg>
+          <span id="galleryUndoLabel">撤销上一步</span>
+        </button>
       </div>
       <nav class="gallery-filters" aria-label="场景分类">
         <button type="button" data-filter="all" aria-pressed="true">全部</button>

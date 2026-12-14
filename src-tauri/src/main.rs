@@ -427,6 +427,7 @@ fn main() {
         }))
         .invoke_handler(tauri::generate_handler![
             commands::get_studio_state,
+            commands::retry_startup_lighting,
             startup::get_startup_state,
             startup::set_startup_enabled,
             startup::open_startup_settings,
@@ -484,7 +485,6 @@ fn main() {
                 std::thread::spawn(move || {
                     if let Err(error) = sync::restore_on_startup() {
                         sync::log_info(&format!("Startup restore failed: {error}"));
-                        let _ = handle2.emit("sync-error", format!("启动灯光未恢复：{error}"));
                     }
                     let _ = handle2.emit("sync-changed", ());
                 });

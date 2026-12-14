@@ -588,9 +588,18 @@ pub fn build_studio_state() -> StudioStateDto {
 #[tauri::command(async)]
 pub fn get_studio_state() -> Result<StudioStateDto, String> {
     if let Some(value) = crate::service::call("get_studio_state", serde_json::Value::Null) { return value; }
-    if !crate::service::is_process() && sync::startup_restore_pending() && sync::startup_restore_ready() {
-        crate::power::request_reconcile();
+    Ok(build_studio_state())
+}
+
+#[tauri::command(async)]
+pub fn retry_startup_lighting() -> Result<StudioStateDto, String> {
+    if let Some(value) = crate::service::call("retry_startup_lighting", serde_json::Value::Null) {
+        return value;
     }
+    // Retry the configured startup policy, including fixed choices and manual Off.
+    // Keep the pending state on partial failure so the same request can be retried.
+    let result = sync::restore_pending_startup();
+    sync::publish_startup_failure(&result);
     Ok(build_studio_state())
 }
 
@@ -771,7 +780,7 @@ pub fn apply_mode(req: ApplyModeRequest) -> Result<StudioStateDto, String> {
     let mut results = sync::with_sdk_gate(|client| {
         let live = client.get_controllers()?;
         if req.record_undo.unwrap_or(false) {
-            sync::push_undo_snapshot(&live);
+            sync::push_undo_snapshot(&live, lighting_signature(&live, &prefs));
         }
         let mut results = Vec::with_capacity(req.device_ids.len());
         for dev_id in &req.device_ids {
@@ -974,7 +983,7 @@ pub fn apply_preset(preset_id: String) -> Result<StudioStateDto, String> {
         let results = sync::with_sdk_gate(|client| {
             let live = client.get_controllers()?;
             if !live.is_empty() { sync::cancel_startup_restore(); }
-            sync::push_undo_snapshot(&live);
+            sync::push_undo_snapshot(&live, lighting_signature(&live, &prefs));
             let mut results: Vec<DeviceActionResult> = sync::apply_saved_scene(client, &live, &custom.controllers).into_iter().map(|outcome| DeviceActionResult {
             device_id: outcome.device_id,
             device_name: outcome.device_name,
@@ -997,7 +1006,7 @@ pub fn apply_preset(preset_id: String) -> Result<StudioStateDto, String> {
             return Err("没有检测到可控制的灯光设备".into());
         }
         sync::cancel_startup_restore();
-        sync::push_undo_snapshot(&live);
+        sync::push_undo_snapshot(&live, lighting_signature(&live, &prefs));
         let mut results = Vec::with_capacity(live.len());
         let mut dim_updates = Vec::new();
         for c in &live {
@@ -1460,6 +1469,50 @@ mod tests {
         let name_len = u16::from_le_bytes(packet[8..10].try_into().unwrap()) as usize;
         let offset = 10 + name_len + 8 * 4;
         u32::from_le_bytes(packet[offset..offset + 4].try_into().unwrap())
+    }
+
+    #[test]
+    fn startup_restores_late_board_and_does_not_rewrite_restored_memory() {
+        let mut ram = fixture_controller(1, vec![fixture_mode(0, "Static", 0, COLOR_MODE_PER_LED)]);
+        ram.id = 0;
+        ram.colors.fill(0x102030);
+        let mut memory_snapshot = sync::capture_state(&ram);
+        memory_snapshot.ram_dim_pct = None;
+        let mut board = fixture_controller(0, vec![
+            fixture_mode(0, "Direct", 0, COLOR_MODE_PER_LED),
+            fixture_mode(1, "Static", MODE_FLAG_HAS_BRIGHTNESS, COLOR_MODE_MODE_SPECIFIC),
+        ]);
+        board.id = 2;
+        board.active_mode = 1;
+        board.modes[1].colors = vec![0x204080];
+        board.modes[1].brightness = 50;
+        let saved = vec![memory_snapshot, sync::capture_state(&board)];
+        board.active_mode = 0;
+
+        let (mut client, server) = mock_sdk(vec![]);
+        let partial = sync::apply_startup_scene(&mut client, &[ram.clone()], &saved, || true);
+        assert!(server.join().unwrap().is_empty());
+        assert!(partial.iter().any(|result| result.device_id == Some(2) && !result.applied));
+
+        // The first write is rejected while the board is coming online.
+        let (mut client, server) = mock_sdk(vec![1]);
+        let partial = sync::apply_startup_scene(&mut client, &[ram.clone(), board.clone()], &saved, || true);
+        assert_eq!(server.join().unwrap().len(), 1);
+        assert!(partial.iter().any(|result| result.device_id == Some(2) && !result.applied));
+
+        let unrelated = fixture_controller(2, vec![]);
+        let (mut client, server) = mock_sdk(vec![0]);
+        let complete = sync::apply_startup_scene(&mut client, &[ram, board.clone(), unrelated], &saved, || true);
+        let packets = server.join().unwrap();
+        assert_eq!(complete.len(), 2);
+        assert!(complete.iter().all(|result| result.applied));
+        assert_eq!(packets.len(), 1);
+        assert_eq!(packets[0].0, 1101);
+        assert_eq!(u32::from_le_bytes(packets[0].1[packets[0].1.len() - 4..].try_into().unwrap()), 0x204080);
+
+        let (mut client, server) = mock_sdk(vec![]);
+        assert!(sync::apply_startup_scene(&mut client, &[board], &saved, || false).is_empty());
+        assert!(server.join().unwrap().is_empty());
     }
 
     #[test]
