@@ -251,14 +251,37 @@ async function main() {
     await ev('sceneFixture.externalEdit = true');
     await brightness(52); await sleep(110);
     check('Concurrent colour change prevents a false source label', await ev('heroTitle.textContent === "多色常亮" && !presetGrid.querySelector(".playing")'));
-    await ev('sceneFixture.data.prefs.preview_motion = true; window.dispatchEvent(new Event("focus"))'); await sleep(130);
-    await click('#presetGrid [data-scene-id="candlelight"]'); await sleep(220);
+    // Hosted Windows sessions may be unfocused or have animations disabled.
+    // Exercise both system preferences on a visible page, independent of the host.
+    const motion = value => send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-motion', value }]
+    });
+    await send('Emulation.setFocusEmulationEnabled', { enabled: true });
+    await motion('no-preference');
+    await ev('sceneFixture.data.prefs.preview_motion = true; window.dispatchEvent(new Event("focus"))');
+    const expectPreview = async (name, condition) => {
+      for (let i = 0; i < 40; i++) {
+        if (await ev(condition)) return check(name, true);
+        await sleep(50);
+      }
+      const state = await ev('({focus:document.hasFocus(), hidden:document.hidden, reduced:matchMedia("(prefers-reduced-motion: reduce)").matches, classes:document.body.className, scene:heroTitle.textContent})');
+      assert.fail(name + ' ' + JSON.stringify(state));
+    };
+    await expectPreview('Preview has focus and motion is enabled',
+      'document.hasFocus() && !document.hidden && !document.body.classList.contains("motion-disabled") && !matchMedia("(prefers-reduced-motion: reduce)").matches');
+    await click('#presetGrid [data-scene-id="candlelight"]');
     const activePreview = 'lightWindow.getAnimations({subtree:true}).filter(a=>a.animationName && a.playState==="running")';
-    check('Breathing LEDs run while the preview is visible', await ev(activePreview + '.some(a=>a.animationName==="ledBreath")'));
-    await click('#allScenesBtn'); await sleep(210);
-    check('Gallery suspends covered LEDs and fans', await ev(activePreview + '.length === 0'));
-    await click('#closeSceneLibraryBtn'); await sleep(210);
-    check('Closing the gallery resumes the visible preview', await ev(activePreview + '.some(a=>a.animationName==="ledBreath")'));
+    const breathing = activePreview + '.some(a=>a.animationName==="ledBreath")';
+    await expectPreview('Breathing LEDs run while the preview is visible', breathing);
+    await click('#allScenesBtn');
+    await expectPreview('Gallery suspends covered LEDs and fans', 'sceneLibraryGrid.getClientRects().length > 0 && ' + activePreview + '.length === 0');
+    await click('#closeSceneLibraryBtn');
+    await expectPreview('Closing the gallery resumes the visible preview', breathing);
+    await motion('reduce');
+    await expectPreview('Reduced motion stops LEDs and fans even with preview enabled',
+      'matchMedia("(prefers-reduced-motion: reduce)").matches && !document.body.classList.contains("motion-disabled") && ' + activePreview + '.length === 0');
+    await motion('no-preference');
+    await expectPreview('Restoring normal motion resumes the breathing effect', breathing);
     await ev('sceneFixture.data.prefs.preview_motion = false; window.dispatchEvent(new Event("focus"))'); await sleep(130);
     await click('#allScenesBtn'); await sleep(130);
     await click('#sceneLibraryGrid .scene-favorite');
